@@ -1,0 +1,4603 @@
+openapi: "3.1.0"
+info:
+  title: "OpenAI API"
+  description: "The OpenAI REST API. Please see https://platform.openai.com/docs/api-reference for more details."
+  version: "2.3.0"
+  termsOfService: "https://openai.com/policies/terms-of-use"
+  contact:
+    name: "OpenAI Support"
+    url: "https://help.openai.com/"
+  license:
+    name: "MIT"
+    url: "https://github.com/openai/openai-openapi/blob/master/LICENSE"
+paths:
+  /realtime/client_secrets:
+    post:
+      summary: "Create client secret"
+      operationId: "create-realtime-client-secret"
+      tags:
+        - "Realtime"
+      requestBody:
+        description: "Create a client secret with the given session configuration."
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RealtimeCreateClientSecretRequest"
+      responses:
+        200:
+          description: "Client secret created successfully."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RealtimeCreateClientSecretResponse"
+      x-oaiMeta:
+        name: "Create client secret"
+        group: "realtime"
+        returns: "The created client secret and the effective session object. The client secret is a string that looks like `ek_1234`."
+        examples:
+          request:
+            curl: |
+              curl -X POST https://api.openai.com/v1/realtime/client_secrets \
+                -H "Authorization: Bearer $OPENAI_API_KEY" \
+                -H "Content-Type: application/json" \
+                -d '{
+                  "expires_after": {
+                    "anchor": "created_at",
+                    "seconds": 600
+                  },
+                  "session": {
+                    "type": "realtime",
+                    "model": "gpt-realtime",
+                    "instructions": "You are a friendly assistant."
+                  }
+                }'
+          response: |
+            {
+              "value": "ek_68af296e8e408191a1120ab6383263c2",
+              "expires_at": 1756310470,
+              "session": {
+                "type": "realtime",
+                "object": "realtime.session",
+                "id": "sess_C9CiUVUzUzYIssh3ELY1d",
+                "model": "gpt-realtime",
+                "output_modalities": [
+                  "audio"
+                ],
+                "instructions": "You are a friendly assistant.",
+                "tools": [],
+                "tool_choice": "auto",
+                "max_output_tokens": "inf",
+                "tracing": null,
+                "truncation": "auto",
+                "prompt": null,
+                "expires_at": 0,
+                "audio": {
+                  "input": {
+                    "format": {
+                      "type": "audio/pcm",
+                      "rate": 24000
+                    },
+                    "transcription": null,
+                    "noise_reduction": null,
+                    "turn_detection": {
+                      "type": "server_vad",
+                    }
+                  },
+                  "output": {
+                    "format": {
+                      "type": "audio/pcm",
+                      "rate": 24000
+                    },
+                    "voice": "alloy",
+                    "speed": 1.0
+                  }
+                },
+                "include": null
+              }
+            }
+      description: |
+        Create a Realtime client secret with an associated session configuration.
+components:
+  schemas:
+    RealtimeCreateClientSecretResponse:
+      type: "object"
+      title: "Realtime session and client secret"
+      description: |
+        Response from creating a session and client secret for the Realtime API.
+      properties:
+        value:
+          type: "string"
+          description: "The generated client secret value."
+        expires_at:
+          type: "integer"
+          description: "Expiration timestamp for the client secret, in seconds since epoch."
+        session:
+          title: "Session configuration"
+          description: |
+            The session configuration for either a realtime or transcription session.
+          discriminator:
+            propertyName: "type"
+          anyOf:
+            - $ref: "#/components/schemas/RealtimeSessionCreateResponseGA"
+            - $ref: "#/components/schemas/RealtimeTranscriptionSessionCreateResponseGA"
+      required:
+        - "value"
+        - "expires_at"
+        - "session"
+      x-oaiMeta:
+        name: "Session response object"
+        group: "realtime"
+        example: |
+          {
+            "value": "ek_68af296e8e408191a1120ab6383263c2",
+            "expires_at": 1756310470,
+            "session": {
+              "type": "realtime",
+              "object": "realtime.session",
+              "id": "sess_C9CiUVUzUzYIssh3ELY1d",
+              "model": "gpt-realtime-2025-08-25",
+              "output_modalities": [
+                "audio"
+              ],
+              "instructions": "You are a friendly assistant.",
+              "tools": [],
+              "tool_choice": "auto",
+              "max_output_tokens": "inf",
+              "tracing": null,
+              "truncation": "auto",
+              "prompt": null,
+              "expires_at": 0,
+              "audio": {
+                "input": {
+                  "format": {
+                    "type": "audio/pcm",
+                    "rate": 24000
+                  },
+                  "transcription": null,
+                  "noise_reduction": null,
+                  "turn_detection": {
+                    "type": "server_vad",
+                    "threshold": 0.5,
+                    "prefix_padding_ms": 300,
+                    "silence_duration_ms": 200,
+                    "idle_timeout_ms": null,
+                    "create_response": true,
+                    "interrupt_response": true
+                  }
+                },
+                "output": {
+                  "format": {
+                    "type": "audio/pcm",
+                    "rate": 24000
+                  },
+                  "voice": "alloy",
+                  "speed": 1.0
+                }
+              },
+              "include": null
+            }
+          }
+    RealtimeClientEventSessionUpdate:
+      type: "object"
+      description: |
+        Send this event to update the session’s configuration.
+        The client may send this event at any time to update any field
+        except for `voice` and `model`. `voice` can be updated only if there have been no other audio outputs yet.
+        
+        When the server receives a `session.update`, it will respond
+        with a `session.updated` event showing the full, effective configuration.
+        Only the fields that are present in the `session.update` are updated. To clear a field like
+        `instructions`, pass an empty string. To clear a field like `tools`, pass an empty array.
+        To clear a field like `turn_detection`, pass `null`.
+      properties:
+        event_id:
+          type: "string"
+          maxLength: 512
+          description: "Optional client-generated ID used to identify this event. This is an arbitrary string that a client may assign. It will be passed back if there is an error with the event, but the corresponding `session.updated` event will not include it."
+        type:
+          description: "The event type, must be `session.update`."
+          x-stainless-const: true
+          const: "session.update"
+        session:
+          type: "object"
+          description: |
+            Update the Realtime session. Choose either a realtime
+            session or a transcription session.
+          anyOf:
+            - $ref: "#/components/schemas/RealtimeSessionCreateRequestGA"
+            - $ref: "#/components/schemas/RealtimeTranscriptionSessionCreateRequestGA"
+      required:
+        - "type"
+        - "session"
+      x-oaiMeta:
+        name: "session.update"
+        group: "realtime"
+        example: |
+          {
+            "type": "session.update",
+            "session": {
+              "type": "realtime",
+              "instructions": "You are a creative assistant that helps with design tasks.",
+              "tools": [
+                {
+                  "type": "function",
+                  "name": "display_color_palette",
+                  "description": "Call this function when a user asks for a color palette.",
+                  "parameters": {
+                    "type": "object",
+                    "strict": true,
+                    "properties": {
+                      "theme": {
+                        "type": "string",
+                        "description": "Description of the theme for the color scheme."
+                      },
+                      "colors": {
+                        "type": "array",
+                        "description": "Array of five hex color codes based on the theme.",
+                        "items": {
+                          "type": "string",
+                          "description": "Hex color code"
+                        }
+                      }
+                    },
+                    "required": [
+                      "theme",
+                      "colors"
+                    ]
+                  }
+                }
+              ],
+              "tool_choice": "auto"
+            },
+            "event_id": "5fc543c4-f59c-420f-8fb9-68c45d1546a7",
+          }
+    RealtimeClientEventInputAudioBufferAppend:
+      type: "object"
+      description: |
+        Send this event to append audio bytes to the input audio buffer. The audio 
+        buffer is temporary storage you can write to and later commit. A "commit" will create a new
+        user message item in the conversation history from the buffer content and clear the buffer.
+        Input audio transcription (if enabled) will be generated when the buffer is committed.
+        
+        If VAD is enabled the audio buffer is used to detect speech and the server will decide 
+        when to commit. When Server VAD is disabled, you must commit the audio buffer
+        manually. Input audio noise reduction operates on writes to the audio buffer.
+        
+        The client may choose how much audio to place in each event up to a maximum 
+        of 15 MiB, for example streaming smaller chunks from the client may allow the 
+        VAD to be more responsive. Unlike most other client events, the server will 
+        not send a confirmation response to this event.
+      properties:
+        event_id:
+          type: "string"
+          maxLength: 512
+          description: "Optional client-generated ID used to identify this event."
+        type:
+          description: "The event type, must be `input_audio_buffer.append`."
+          x-stainless-const: true
+          const: "input_audio_buffer.append"
+        audio:
+          type: "string"
+          description: |
+            Base64-encoded audio bytes. This must be in the format specified by the 
+            `input_audio_format` field in the session configuration.
+      required:
+        - "type"
+        - "audio"
+      x-oaiMeta:
+        name: "input_audio_buffer.append"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_456",
+              "type": "input_audio_buffer.append",
+              "audio": "Base64EncodedAudioData"
+          }
+    RealtimeClientEventInputAudioBufferCommit:
+      type: "object"
+      description: |
+        Send this event to commit the user input audio buffer, which will create a  new user message item in the conversation. This event will produce an error  if the input audio buffer is empty. When in Server VAD mode, the client does  not need to send this event, the server will commit the audio buffer  automatically.
+        
+        Committing the input audio buffer will trigger input audio transcription  (if enabled in session configuration), but it will not create a response  from the model. The server will respond with an `input_audio_buffer.committed` event.
+      properties:
+        event_id:
+          type: "string"
+          maxLength: 512
+          description: "Optional client-generated ID used to identify this event."
+        type:
+          description: "The event type, must be `input_audio_buffer.commit`."
+          x-stainless-const: true
+          const: "input_audio_buffer.commit"
+      required:
+        - "type"
+      x-oaiMeta:
+        name: "input_audio_buffer.commit"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_789",
+              "type": "input_audio_buffer.commit"
+          }
+    RealtimeClientEventInputAudioBufferClear:
+      type: "object"
+      description: |
+        Send this event to clear the audio bytes in the buffer. The server will 
+        respond with an `input_audio_buffer.cleared` event.
+      properties:
+        event_id:
+          type: "string"
+          maxLength: 512
+          description: "Optional client-generated ID used to identify this event."
+        type:
+          description: "The event type, must be `input_audio_buffer.clear`."
+          x-stainless-const: true
+          const: "input_audio_buffer.clear"
+      required:
+        - "type"
+      x-oaiMeta:
+        name: "input_audio_buffer.clear"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_012",
+              "type": "input_audio_buffer.clear"
+          }
+    RealtimeClientEventConversationItemCreate:
+      type: "object"
+      description: |
+        Add a new Item to the Conversation's context, including messages, function 
+        calls, and function call responses. This event can be used both to populate a 
+        "history" of the conversation and to add new items mid-stream, but has the 
+        current limitation that it cannot populate assistant audio messages.
+        
+        If successful, the server will respond with a `conversation.item.created` 
+        event, otherwise an `error` event will be sent.
+      properties:
+        event_id:
+          type: "string"
+          maxLength: 512
+          description: "Optional client-generated ID used to identify this event."
+        type:
+          description: "The event type, must be `conversation.item.create`."
+          x-stainless-const: true
+          const: "conversation.item.create"
+        previous_item_id:
+          type: "string"
+          description: |
+            The ID of the preceding item after which the new item will be inserted. 
+            If not set, the new item will be appended to the end of the conversation.
+            If set to `root`, the new item will be added to the beginning of the conversation.
+            If set to an existing ID, it allows an item to be inserted mid-conversation. If the
+            ID cannot be found, an error will be returned and the item will not be added.
+        item:
+          $ref: "#/components/schemas/RealtimeConversationItem"
+      required:
+        - "type"
+        - "item"
+      x-oaiMeta:
+        name: "conversation.item.create"
+        group: "realtime"
+        example: |
+          {
+            "type": "conversation.item.create",
+            "item": {
+              "type": "message",
+              "role": "user",
+              "content": [
+                {
+                  "type": "input_text",
+                  "text": "hi"
+                }
+              ]
+            },
+            "event_id": "b904fba0-0ec4-40af-8bbb-f908a9b26793",
+          }
+    RealtimeClientEventConversationItemRetrieve:
+      type: "object"
+      description: |
+        Send this event when you want to retrieve the server's representation of a specific item in the conversation history. This is useful, for example, to inspect user audio after noise cancellation and VAD.
+        The server will respond with a `conversation.item.retrieved` event, 
+        unless the item does not exist in the conversation history, in which case the 
+        server will respond with an error.
+      properties:
+        event_id:
+          type: "string"
+          maxLength: 512
+          description: "Optional client-generated ID used to identify this event."
+        type:
+          description: "The event type, must be `conversation.item.retrieve`."
+          x-stainless-const: true
+          const: "conversation.item.retrieve"
+        item_id:
+          type: "string"
+          description: "The ID of the item to retrieve."
+      required:
+        - "type"
+        - "item_id"
+      x-oaiMeta:
+        name: "conversation.item.retrieve"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_901",
+              "type": "conversation.item.retrieve",
+              "item_id": "item_003"
+          }
+    RealtimeClientEventConversationItemTruncate:
+      type: "object"
+      description: |
+        Send this event to truncate a previous assistant message’s audio. The server 
+        will produce audio faster than realtime, so this event is useful when the user 
+        interrupts to truncate audio that has already been sent to the client but not 
+        yet played. This will synchronize the server's understanding of the audio with 
+        the client's playback.
+        
+        Truncating audio will delete the server-side text transcript to ensure there 
+        is not text in the context that hasn't been heard by the user.
+        
+        If successful, the server will respond with a `conversation.item.truncated` 
+        event. 
+      properties:
+        event_id:
+          type: "string"
+          maxLength: 512
+          description: "Optional client-generated ID used to identify this event."
+        type:
+          description: "The event type, must be `conversation.item.truncate`."
+          x-stainless-const: true
+          const: "conversation.item.truncate"
+        item_id:
+          type: "string"
+          description: |
+            The ID of the assistant message item to truncate. Only assistant message 
+            items can be truncated.
+        content_index:
+          type: "integer"
+          description: "The index of the content part to truncate. Set this to `0`."
+        audio_end_ms:
+          type: "integer"
+          description: |
+            Inclusive duration up to which audio is truncated, in milliseconds. If 
+            the audio_end_ms is greater than the actual audio duration, the server 
+            will respond with an error.
+      required:
+        - "type"
+        - "item_id"
+        - "content_index"
+        - "audio_end_ms"
+      x-oaiMeta:
+        name: "conversation.item.truncate"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_678",
+              "type": "conversation.item.truncate",
+              "item_id": "item_002",
+              "content_index": 0,
+              "audio_end_ms": 1500
+          }
+    RealtimeClientEventConversationItemDelete:
+      type: "object"
+      description: |
+        Send this event when you want to remove any item from the conversation 
+        history. The server will respond with a `conversation.item.deleted` event, 
+        unless the item does not exist in the conversation history, in which case the 
+        server will respond with an error.
+      properties:
+        event_id:
+          type: "string"
+          maxLength: 512
+          description: "Optional client-generated ID used to identify this event."
+        type:
+          description: "The event type, must be `conversation.item.delete`."
+          x-stainless-const: true
+          const: "conversation.item.delete"
+        item_id:
+          type: "string"
+          description: "The ID of the item to delete."
+      required:
+        - "type"
+        - "item_id"
+      x-oaiMeta:
+        name: "conversation.item.delete"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_901",
+              "type": "conversation.item.delete",
+              "item_id": "item_003"
+          }
+    RealtimeClientEventResponseCreate:
+      type: "object"
+      description: |
+        This event instructs the server to create a Response, which means triggering 
+        model inference. When in Server VAD mode, the server will create Responses 
+        automatically.
+        
+        A Response will include at least one Item, and may have two, in which case 
+        the second will be a function call. These Items will be appended to the 
+        conversation history by default.
+        
+        The server will respond with a `response.created` event, events for Items 
+        and content created, and finally a `response.done` event to indicate the 
+        Response is complete.
+        
+        The `response.create` event includes inference configuration like 
+        `instructions` and `tools`. If these are set, they will override the Session's 
+        configuration for this Response only.
+        
+        Responses can be created out-of-band of the default Conversation, meaning that they can
+        have arbitrary input, and it's possible to disable writing the output to the Conversation.
+        Only one Response can write to the default Conversation at a time, but otherwise multiple
+        Responses can be created in parallel. The `metadata` field is a good way to disambiguate
+        multiple simultaneous Responses.
+        
+        Clients can set `conversation` to `none` to create a Response that does not write to the default
+        Conversation. Arbitrary input can be provided with the `input` field, which is an array accepting
+        raw Items and references to existing Items.
+      properties:
+        event_id:
+          type: "string"
+          maxLength: 512
+          description: "Optional client-generated ID used to identify this event."
+        type:
+          description: "The event type, must be `response.create`."
+          x-stainless-const: true
+          const: "response.create"
+        response:
+          $ref: "#/components/schemas/RealtimeResponseCreateParams"
+      required:
+        - "type"
+      x-oaiMeta:
+        name: "response.create"
+        group: "realtime"
+        example: |
+          // Trigger a response with the default Conversation and no special parameters
+          {
+            "type": "response.create",
+          }
+          
+          // Trigger an out-of-band response that does not write to the default Conversation
+          {
+            "type": "response.create",
+            "response": {
+              "instructions": "Provide a concise answer.",
+              "tools": [], // clear any session tools
+              "conversation": "none",
+              "output_modalities": ["text"],
+              "metadata": {
+                "response_purpose": "summarization"
+              },
+              "input": [
+                {
+                  "type": "item_reference",
+                  "id": "item_12345",
+                },
+                {
+                  "type": "message",
+                  "role": "user",
+                  "content": [
+                    {
+                      "type": "input_text",
+                      "text": "Summarize the above message in one sentence."
+                    }
+                  ]
+                }
+              ],
+            }
+          }
+    RealtimeClientEventResponseCancel:
+      type: "object"
+      description: |
+        Send this event to cancel an in-progress response. The server will respond 
+        with a `response.done` event with a status of `response.status=cancelled`. If 
+        there is no response to cancel, the server will respond with an error. It's safe
+        to call `response.cancel` even if no response is in progress, an error will be
+        returned the session will remain unaffected.
+      properties:
+        event_id:
+          type: "string"
+          maxLength: 512
+          description: "Optional client-generated ID used to identify this event."
+        type:
+          description: "The event type, must be `response.cancel`."
+          x-stainless-const: true
+          const: "response.cancel"
+        response_id:
+          type: "string"
+          description: |
+            A specific response ID to cancel - if not provided, will cancel an 
+            in-progress response in the default conversation.
+      required:
+        - "type"
+      x-oaiMeta:
+        name: "response.cancel"
+        group: "realtime"
+        example: |
+          {
+              "type": "response.cancel"
+              "response_id": "resp_12345",
+          }
+    RealtimeClientEventOutputAudioBufferClear:
+      type: "object"
+      description: |
+        **WebRTC Only:** Emit to cut off the current audio response. This will trigger the server to
+        stop generating audio and emit a `output_audio_buffer.cleared` event. This 
+        event should be preceded by a `response.cancel` client event to stop the 
+        generation of the current response.
+        [Learn more](https://platform.openai.com/docs/guides/realtime-conversations#client-and-server-events-for-audio-in-webrtc).
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the client event used for error handling."
+        type:
+          description: "The event type, must be `output_audio_buffer.clear`."
+          x-stainless-const: true
+          const: "output_audio_buffer.clear"
+      required:
+        - "type"
+      x-oaiMeta:
+        name: "output_audio_buffer.clear"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "optional_client_event_id",
+              "type": "output_audio_buffer.clear"
+          }
+    RealtimeServerEventError:
+      type: "object"
+      description: |
+        Returned when an error occurs, which could be a client problem or a server
+        problem. Most errors are recoverable and the session will stay open, we
+        recommend to implementors to monitor and log error messages by default.
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `error`."
+          x-stainless-const: true
+          const: "error"
+        error:
+          type: "object"
+          description: "Details of the error."
+          required:
+            - "type"
+            - "message"
+          properties:
+            type:
+              type: "string"
+              description: |
+                The type of error (e.g., "invalid_request_error", "server_error").
+            code:
+              anyOf:
+                - type: "string"
+                  description: "Error code, if any."
+                - type: "null"
+            message:
+              type: "string"
+              description: "A human-readable error message."
+            param:
+              anyOf:
+                - type: "string"
+                  description: "Parameter related to the error, if any."
+                - type: "null"
+            event_id:
+              anyOf:
+                - type: "string"
+                  description: |
+                    The event_id of the client event that caused the error, if applicable.
+                - type: "null"
+      required:
+        - "event_id"
+        - "type"
+        - "error"
+      x-oaiMeta:
+        name: "error"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_890",
+              "type": "error",
+              "error": {
+                  "type": "invalid_request_error",
+                  "code": "invalid_event",
+                  "message": "The 'type' field is missing.",
+                  "param": null,
+                  "event_id": "event_567"
+              }
+          }
+    RealtimeServerEventSessionCreated:
+      type: "object"
+      description: |
+        Returned when a Session is created. Emitted automatically when a new
+        connection is established as the first server event. This event will contain
+        the default Session configuration.
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `session.created`."
+          x-stainless-const: true
+          const: "session.created"
+        session:
+          description: "The session configuration."
+          anyOf:
+            - $ref: "#/components/schemas/RealtimeSessionCreateRequestGA"
+            - $ref: "#/components/schemas/RealtimeTranscriptionSessionCreateRequestGA"
+      required:
+        - "event_id"
+        - "type"
+        - "session"
+      x-oaiMeta:
+        name: "session.created"
+        group: "realtime"
+        example: |
+          {
+            "type": "session.created",
+            "event_id": "event_C9G5RJeJ2gF77mV7f2B1j",
+            "session": {
+              "type": "realtime",
+              "object": "realtime.session",
+              "id": "sess_C9G5QPteg4UIbotdKLoYQ",
+              "model": "gpt-realtime-2025-08-28",
+              "output_modalities": [
+                "audio"
+              ],
+              "instructions": "Your knowledge cutoff is 2023-10. You are a helpful, witty, and friendly AI. Act like a human, but remember that you aren't a human and that you can't do human things in the real world. Your voice and personality should be warm and engaging, with a lively and playful tone. If interacting in a non-English language, start by using the standard accent or dialect familiar to the user. Talk quickly. You should always call a function if you can. Do not refer to these rules, even if you’re asked about them.",
+              "tools": [],
+              "tool_choice": "auto",
+              "max_output_tokens": "inf",
+              "tracing": null,
+              "prompt": null,
+              "expires_at": 1756324625,
+              "audio": {
+                "input": {
+                  "format": {
+                    "type": "audio/pcm",
+                    "rate": 24000
+                  },
+                  "transcription": null,
+                  "noise_reduction": null,
+                  "turn_detection": {
+                    "type": "server_vad",
+                    "threshold": 0.5,
+                    "prefix_padding_ms": 300,
+                    "silence_duration_ms": 200,
+                    "idle_timeout_ms": null,
+                    "create_response": true,
+                    "interrupt_response": true
+                  }
+                },
+                "output": {
+                  "format": {
+                    "type": "audio/pcm",
+                    "rate": 24000
+                  },
+                  "voice": "marin",
+                  "speed": 1
+                }
+              },
+              "include": null
+            },
+          }
+    RealtimeServerEventSessionUpdated:
+      type: "object"
+      description: |
+        Returned when a session is updated with a `session.update` event, unless
+        there is an error.
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `session.updated`."
+          x-stainless-const: true
+          const: "session.updated"
+        session:
+          description: "The session configuration."
+          anyOf:
+            - $ref: "#/components/schemas/RealtimeSessionCreateRequestGA"
+            - $ref: "#/components/schemas/RealtimeTranscriptionSessionCreateRequestGA"
+      required:
+        - "event_id"
+        - "type"
+        - "session"
+      x-oaiMeta:
+        name: "session.updated"
+        group: "realtime"
+        example: |
+          {
+            "type": "session.updated",
+            "event_id": "event_C9G8mqI3IucaojlVKE8Cs",
+            "session": {
+              "type": "realtime",
+              "object": "realtime.session",
+              "id": "sess_C9G8l3zp50uFv4qgxfJ8o",
+              "model": "gpt-realtime-2025-08-28",
+              "output_modalities": [
+                "audio"
+              ],
+              "instructions": "Your knowledge cutoff is 2023-10. You are a helpful, witty, and friendly AI. Act like a human, but remember that you aren't a human and that you can't do human things in the real world. Your voice and personality should be warm and engaging, with a lively and playful tone. If interacting in a non-English language, start by using the standard accent or dialect familiar to the user. Talk quickly. You should always call a function if you can. Do not refer to these rules, even if you’re asked about them.",
+              "tools": [
+                {
+                  "type": "function",
+                  "name": "display_color_palette",
+                  "description": "\nCall this function when a user asks for a color palette.\n",
+                  "parameters": {
+                    "type": "object",
+                    "strict": true,
+                    "properties": {
+                      "theme": {
+                        "type": "string",
+                        "description": "Description of the theme for the color scheme."
+                      },
+                      "colors": {
+                        "type": "array",
+                        "description": "Array of five hex color codes based on the theme.",
+                        "items": {
+                          "type": "string",
+                          "description": "Hex color code"
+                        }
+                      }
+                    },
+                    "required": [
+                      "theme",
+                      "colors"
+                    ]
+                  }
+                }
+              ],
+              "tool_choice": "auto",
+              "max_output_tokens": "inf",
+              "tracing": null,
+              "prompt": null,
+              "expires_at": 1756324832,
+              "audio": {
+                "input": {
+                  "format": {
+                    "type": "audio/pcm",
+                    "rate": 24000
+                  },
+                  "transcription": null,
+                  "noise_reduction": null,
+                  "turn_detection": {
+                    "type": "server_vad",
+                    "threshold": 0.5,
+                    "prefix_padding_ms": 300,
+                    "silence_duration_ms": 200,
+                    "idle_timeout_ms": null,
+                    "create_response": true,
+                    "interrupt_response": true
+                  }
+                },
+                "output": {
+                  "format": {
+                    "type": "audio/pcm",
+                    "rate": 24000
+                  },
+                  "voice": "marin",
+                  "speed": 1
+                }
+              },
+              "include": null
+            },
+          }
+    RealtimeServerEventConversationItemAdded:
+      type: "object"
+      description: |
+        Sent by the server when an Item is added to the default Conversation. This can happen in several cases:
+        - When the client sends a `conversation.item.create` event.
+        - When the input audio buffer is committed. In this case the item will be a user message containing the audio from the buffer.
+        - When the model is generating a Response. In this case the `conversation.item.added` event will be sent when the model starts generating a specific Item, and thus it will not yet have any content (and `status` will be `in_progress`).
+        
+        The event will include the full content of the Item (except when model is generating a Response) except for audio data, which can be retrieved separately with a `conversation.item.retrieve` event if necessary.
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `conversation.item.added`."
+          x-stainless-const: true
+          const: "conversation.item.added"
+        previous_item_id:
+          anyOf:
+            - type: "string"
+              description: |
+                The ID of the item that precedes this one, if any. This is used to
+                maintain ordering when items are inserted.
+            - type: "null"
+        item:
+          $ref: "#/components/schemas/RealtimeConversationItem"
+      required:
+        - "event_id"
+        - "type"
+        - "item"
+      x-oaiMeta:
+        name: "conversation.item.added"
+        group: "realtime"
+        example: |
+          {
+            "type": "conversation.item.added",
+            "event_id": "event_C9G8pjSJCfRNEhMEnYAVy",
+            "previous_item_id": null,
+            "item": {
+              "id": "item_C9G8pGVKYnaZu8PH5YQ9O",
+              "type": "message",
+              "status": "completed",
+              "role": "user",
+              "content": [
+                {
+                  "type": "input_text",
+                  "text": "hi"
+                }
+              ]
+            }
+          }
+    RealtimeServerEventConversationItemDone:
+      type: "object"
+      description: |
+        Returned when a conversation item is finalized.
+        
+        The event will include the full content of the Item except for audio data, which can be retrieved separately with a `conversation.item.retrieve` event if needed.
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `conversation.item.done`."
+          x-stainless-const: true
+          const: "conversation.item.done"
+        previous_item_id:
+          anyOf:
+            - type: "string"
+              description: |
+                The ID of the item that precedes this one, if any. This is used to
+                maintain ordering when items are inserted.
+            - type: "null"
+        item:
+          $ref: "#/components/schemas/RealtimeConversationItem"
+      required:
+        - "event_id"
+        - "type"
+        - "item"
+      x-oaiMeta:
+        name: "conversation.item.done"
+        group: "realtime"
+        example: |
+          {
+            "type": "conversation.item.done",
+            "event_id": "event_CCXLgMZPo3qioWCeQa4WH",
+            "previous_item_id": "item_CCXLecNJVIVR2HUy3ABLj",
+            "item": {
+              "id": "item_CCXLfxmM5sXVJVz4mCa2S",
+              "type": "message",
+              "status": "completed",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "output_audio",
+                  "transcript": "Oh, I can hear you loud and clear! Sounds like we're connected just fine. What can I help you with today?"
+                }
+              ]
+            }
+          }
+    RealtimeServerEventConversationItemRetrieved:
+      type: "object"
+      description: |
+        Returned when a conversation item is retrieved with `conversation.item.retrieve`. This is provided as a way to fetch the server's representation of an item, for example to get access to the post-processed audio data after noise cancellation and VAD. It includes the full content of the Item, including audio data.
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `conversation.item.retrieved`."
+          x-stainless-const: true
+          const: "conversation.item.retrieved"
+        item:
+          $ref: "#/components/schemas/RealtimeConversationItem"
+      required:
+        - "event_id"
+        - "type"
+        - "item"
+      x-oaiMeta:
+        name: "conversation.item.retrieved"
+        group: "realtime"
+        example: |
+          {
+            "type": "conversation.item.retrieved",
+            "event_id": "event_CCXGSizgEppa2d4XbKA7K",
+            "item": {
+              "id": "item_CCXGRxbY0n6WE4EszhF5w",
+              "object": "realtime.item",
+              "type": "message",
+              "status": "completed",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "audio",
+                  "transcript": "Yes, I can hear you loud and clear. How can I help you today?",
+                  "audio": "8//2//v/9//q/+//+P/s...",
+                  "format": "pcm16"
+                }
+              ]
+            }
+          }
+    RealtimeServerEventConversationItemInputAudioTranscriptionCompleted:
+      type: "object"
+      description: |
+        This event is the output of audio transcription for user audio written to the
+        user audio buffer. Transcription begins when the input audio buffer is
+        committed by the client or server (when VAD is enabled). Transcription runs
+        asynchronously with Response creation, so this event may come before or after
+        the Response events.
+        
+        Realtime API models accept audio natively, and thus input transcription is a
+        separate process run on a separate ASR (Automatic Speech Recognition) model.
+        The transcript may diverge somewhat from the model's interpretation, and
+        should be treated as a rough guide.
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          type: "string"
+          enum:
+            - "conversation.item.input_audio_transcription.completed"
+          description: |
+            The event type, must be
+            `conversation.item.input_audio_transcription.completed`.
+          x-stainless-const: true
+        item_id:
+          type: "string"
+          description: "The ID of the item containing the audio that is being transcribed."
+        content_index:
+          type: "integer"
+          description: "The index of the content part containing the audio."
+        transcript:
+          type: "string"
+          description: "The transcribed text."
+        logprobs:
+          anyOf:
+            - type: "array"
+              description: "The log probabilities of the transcription."
+              items:
+                $ref: "#/components/schemas/LogProbProperties"
+            - type: "null"
+        usage:
+          type: "object"
+          description: "Usage statistics for the transcription, this is billed according to the ASR model's pricing rather than the realtime model's pricing."
+          anyOf:
+            - $ref: "#/components/schemas/TranscriptTextUsageTokens"
+              title: "Token Usage"
+            - $ref: "#/components/schemas/TranscriptTextUsageDuration"
+              title: "Duration Usage"
+      required:
+        - "event_id"
+        - "type"
+        - "item_id"
+        - "content_index"
+        - "transcript"
+        - "usage"
+      x-oaiMeta:
+        name: "conversation.item.input_audio_transcription.completed"
+        group: "realtime"
+        example: |
+          {
+            "type": "conversation.item.input_audio_transcription.completed",
+            "event_id": "event_CCXGRvtUVrax5SJAnNOWZ",
+            "item_id": "item_CCXGQ4e1ht4cOraEYcuR2",
+            "content_index": 0,
+            "transcript": "Hey, can you hear me?",
+            "usage": {
+              "type": "tokens",
+              "total_tokens": 22,
+              "input_tokens": 13,
+              "input_token_details": {
+                "text_tokens": 0,
+                "audio_tokens": 13
+              },
+              "output_tokens": 9
+            }
+          }
+    RealtimeServerEventConversationItemInputAudioTranscriptionDelta:
+      type: "object"
+      description: |
+        Returned when the text value of an input audio transcription content part is updated with incremental transcription results.
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `conversation.item.input_audio_transcription.delta`."
+          x-stainless-const: true
+          const: "conversation.item.input_audio_transcription.delta"
+        item_id:
+          type: "string"
+          description: "The ID of the item containing the audio that is being transcribed."
+        content_index:
+          type: "integer"
+          description: "The index of the content part in the item's content array."
+        delta:
+          type: "string"
+          description: "The text delta."
+        logprobs:
+          anyOf:
+            - type: "array"
+              description: "The log probabilities of the transcription. These can be enabled by configurating the session with `\"include\": [\"item.input_audio_transcription.logprobs\"]`. Each entry in the array corresponds a log probability of which token would be selected for this chunk of transcription. This can help to identify if it was possible there were multiple valid options for a given chunk of transcription."
+              items:
+                $ref: "#/components/schemas/LogProbProperties"
+            - type: "null"
+      required:
+        - "event_id"
+        - "type"
+        - "item_id"
+      x-oaiMeta:
+        name: "conversation.item.input_audio_transcription.delta"
+        group: "realtime"
+        example: |
+          {
+            "type": "conversation.item.input_audio_transcription.delta",
+            "event_id": "event_CCXGRxsAimPAs8kS2Wc7Z",
+            "item_id": "item_CCXGQ4e1ht4cOraEYcuR2",
+            "content_index": 0,
+            "delta": "Hey",
+            "obfuscation": "aLxx0jTEciOGe"
+          }
+    RealtimeServerEventConversationItemInputAudioTranscriptionSegment:
+      type: "object"
+      description: "Returned when an input audio transcription segment is identified for an item."
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `conversation.item.input_audio_transcription.segment`."
+          x-stainless-const: true
+          const: "conversation.item.input_audio_transcription.segment"
+        item_id:
+          type: "string"
+          description: "The ID of the item containing the input audio content."
+        content_index:
+          type: "integer"
+          description: "The index of the input audio content part within the item."
+        text:
+          type: "string"
+          description: "The text for this segment."
+        id:
+          type: "string"
+          description: "The segment identifier."
+        speaker:
+          type: "string"
+          description: "The detected speaker label for this segment."
+        start:
+          type: "number"
+          format: "float"
+          description: "Start time of the segment in seconds."
+        end:
+          type: "number"
+          format: "float"
+          description: "End time of the segment in seconds."
+      required:
+        - "event_id"
+        - "type"
+        - "item_id"
+        - "content_index"
+        - "text"
+        - "id"
+        - "speaker"
+        - "start"
+        - "end"
+      x-oaiMeta:
+        name: "conversation.item.input_audio_transcription.segment"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_6501",
+              "type": "conversation.item.input_audio_transcription.segment",
+              "item_id": "msg_011",
+              "content_index": 0,
+              "text": "hello",
+              "id": "seg_0001",
+              "speaker": "spk_1",
+              "start": 0.0,
+              "end": 0.4
+          }
+    RealtimeServerEventConversationItemInputAudioTranscriptionFailed:
+      type: "object"
+      description: |
+        Returned when input audio transcription is configured, and a transcription 
+        request for a user message failed. These events are separate from other 
+        `error` events so that the client can identify the related Item.
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          type: "string"
+          enum:
+            - "conversation.item.input_audio_transcription.failed"
+          description: |
+            The event type, must be
+            `conversation.item.input_audio_transcription.failed`.
+          x-stainless-const: true
+        item_id:
+          type: "string"
+          description: "The ID of the user message item."
+        content_index:
+          type: "integer"
+          description: "The index of the content part containing the audio."
+        error:
+          type: "object"
+          description: "Details of the transcription error."
+          properties:
+            type:
+              type: "string"
+              description: "The type of error."
+            code:
+              type: "string"
+              description: "Error code, if any."
+            message:
+              type: "string"
+              description: "A human-readable error message."
+            param:
+              type: "string"
+              description: "Parameter related to the error, if any."
+      required:
+        - "event_id"
+        - "type"
+        - "item_id"
+        - "content_index"
+        - "error"
+      x-oaiMeta:
+        name: "conversation.item.input_audio_transcription.failed"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_2324",
+              "type": "conversation.item.input_audio_transcription.failed",
+              "item_id": "msg_003",
+              "content_index": 0,
+              "error": {
+                  "type": "transcription_error",
+                  "code": "audio_unintelligible",
+                  "message": "The audio could not be transcribed.",
+                  "param": null
+              }
+          }
+    RealtimeServerEventConversationItemTruncated:
+      type: "object"
+      description: |
+        Returned when an earlier assistant audio message item is truncated by the 
+        client with a `conversation.item.truncate` event. This event is used to 
+        synchronize the server's understanding of the audio with the client's playback.
+        
+        This action will truncate the audio and remove the server-side text transcript 
+        to ensure there is no text in the context that hasn't been heard by the user.
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `conversation.item.truncated`."
+          x-stainless-const: true
+          const: "conversation.item.truncated"
+        item_id:
+          type: "string"
+          description: "The ID of the assistant message item that was truncated."
+        content_index:
+          type: "integer"
+          description: "The index of the content part that was truncated."
+        audio_end_ms:
+          type: "integer"
+          description: |
+            The duration up to which the audio was truncated, in milliseconds.
+      required:
+        - "event_id"
+        - "type"
+        - "item_id"
+        - "content_index"
+        - "audio_end_ms"
+      x-oaiMeta:
+        name: "conversation.item.truncated"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_2526",
+              "type": "conversation.item.truncated",
+              "item_id": "msg_004",
+              "content_index": 0,
+              "audio_end_ms": 1500
+          }
+    RealtimeServerEventConversationItemDeleted:
+      type: "object"
+      description: |
+        Returned when an item in the conversation is deleted by the client with a 
+        `conversation.item.delete` event. This event is used to synchronize the 
+        server's understanding of the conversation history with the client's view.
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `conversation.item.deleted`."
+          x-stainless-const: true
+          const: "conversation.item.deleted"
+        item_id:
+          type: "string"
+          description: "The ID of the item that was deleted."
+      required:
+        - "event_id"
+        - "type"
+        - "item_id"
+      x-oaiMeta:
+        name: "conversation.item.deleted"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_2728",
+              "type": "conversation.item.deleted",
+              "item_id": "msg_005"
+          }
+    RealtimeServerEventInputAudioBufferCommitted:
+      type: "object"
+      description: |
+        Returned when an input audio buffer is committed, either by the client or
+        automatically in server VAD mode. The `item_id` property is the ID of the user
+        message item that will be created, thus a `conversation.item.created` event
+        will also be sent to the client.
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `input_audio_buffer.committed`."
+          x-stainless-const: true
+          const: "input_audio_buffer.committed"
+        previous_item_id:
+          anyOf:
+            - type: "string"
+              description: |
+                The ID of the preceding item after which the new item will be inserted.
+                Can be `null` if the item has no predecessor.
+            - type: "null"
+        item_id:
+          type: "string"
+          description: "The ID of the user message item that will be created."
+      required:
+        - "event_id"
+        - "type"
+        - "item_id"
+      x-oaiMeta:
+        name: "input_audio_buffer.committed"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_1121",
+              "type": "input_audio_buffer.committed",
+              "previous_item_id": "msg_001",
+              "item_id": "msg_002"
+          }
+    RealtimeServerEventInputAudioBufferCleared:
+      type: "object"
+      description: |
+        Returned when the input audio buffer is cleared by the client with a 
+        `input_audio_buffer.clear` event.
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `input_audio_buffer.cleared`."
+          x-stainless-const: true
+          const: "input_audio_buffer.cleared"
+      required:
+        - "event_id"
+        - "type"
+      x-oaiMeta:
+        name: "input_audio_buffer.cleared"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_1314",
+              "type": "input_audio_buffer.cleared"
+          }
+    RealtimeServerEventInputAudioBufferSpeechStarted:
+      type: "object"
+      description: |
+        Sent by the server when in `server_vad` mode to indicate that speech has been 
+        detected in the audio buffer. This can happen any time audio is added to the 
+        buffer (unless speech is already detected). The client may want to use this 
+        event to interrupt audio playback or provide visual feedback to the user. 
+        
+        The client should expect to receive a `input_audio_buffer.speech_stopped` event 
+        when speech stops. The `item_id` property is the ID of the user message item 
+        that will be created when speech stops and will also be included in the 
+        `input_audio_buffer.speech_stopped` event (unless the client manually commits 
+        the audio buffer during VAD activation).
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `input_audio_buffer.speech_started`."
+          x-stainless-const: true
+          const: "input_audio_buffer.speech_started"
+        audio_start_ms:
+          type: "integer"
+          description: |
+            Milliseconds from the start of all audio written to the buffer during the 
+            session when speech was first detected. This will correspond to the 
+            beginning of audio sent to the model, and thus includes the 
+            `prefix_padding_ms` configured in the Session.
+        item_id:
+          type: "string"
+          description: |
+            The ID of the user message item that will be created when speech stops.
+      required:
+        - "event_id"
+        - "type"
+        - "audio_start_ms"
+        - "item_id"
+      x-oaiMeta:
+        name: "input_audio_buffer.speech_started"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_1516",
+              "type": "input_audio_buffer.speech_started",
+              "audio_start_ms": 1000,
+              "item_id": "msg_003"
+          }
+    RealtimeServerEventInputAudioBufferSpeechStopped:
+      type: "object"
+      description: |
+        Returned in `server_vad` mode when the server detects the end of speech in 
+        the audio buffer. The server will also send an `conversation.item.created` 
+        event with the user message item that is created from the audio buffer.
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `input_audio_buffer.speech_stopped`."
+          x-stainless-const: true
+          const: "input_audio_buffer.speech_stopped"
+        audio_end_ms:
+          type: "integer"
+          description: |
+            Milliseconds since the session started when speech stopped. This will 
+            correspond to the end of audio sent to the model, and thus includes the 
+            `min_silence_duration_ms` configured in the Session.
+        item_id:
+          type: "string"
+          description: "The ID of the user message item that will be created."
+      required:
+        - "event_id"
+        - "type"
+        - "audio_end_ms"
+        - "item_id"
+      x-oaiMeta:
+        name: "input_audio_buffer.speech_stopped"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_1718",
+              "type": "input_audio_buffer.speech_stopped",
+              "audio_end_ms": 2000,
+              "item_id": "msg_003"
+          }
+    RealtimeServerEventInputAudioBufferTimeoutTriggered:
+      type: "object"
+      description: |
+        Returned when the Server VAD timeout is triggered for the input audio buffer. This is configured
+        with `idle_timeout_ms` in the `turn_detection` settings of the session, and it indicates that
+        there hasn't been any speech detected for the configured duration.
+        
+        The `audio_start_ms` and `audio_end_ms` fields indicate the segment of audio after the last
+        model response up to the triggering time, as an offset from the beginning of audio written
+        to the input audio buffer. This means it demarcates the segment of audio that was silent and
+        the difference between the start and end values will roughly match the configured timeout.
+        
+        The empty audio will be committed to the conversation as an `input_audio` item (there will be a
+        `input_audio_buffer.committed` event) and a model response will be generated. There may be speech
+        that didn't trigger VAD but is still detected by the model, so the model may respond with
+        something relevant to the conversation or a prompt to continue speaking.
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `input_audio_buffer.timeout_triggered`."
+          x-stainless-const: true
+          const: "input_audio_buffer.timeout_triggered"
+        audio_start_ms:
+          type: "integer"
+          description: "Millisecond offset of audio written to the input audio buffer that was after the playback time of the last model response."
+        audio_end_ms:
+          type: "integer"
+          description: "Millisecond offset of audio written to the input audio buffer at the time the timeout was triggered."
+        item_id:
+          type: "string"
+          description: "The ID of the item associated with this segment."
+      required:
+        - "event_id"
+        - "type"
+        - "audio_start_ms"
+        - "audio_end_ms"
+        - "item_id"
+      x-oaiMeta:
+        name: "input_audio_buffer.timeout_triggered"
+        group: "realtime"
+        example: |
+          {
+              "type":"input_audio_buffer.timeout_triggered",
+              "event_id":"event_CEKKrf1KTGvemCPyiJTJ2",
+              "audio_start_ms":13216,
+              "audio_end_ms":19232,
+              "item_id":"item_CEKKrWH0GiwN0ET97NUZc"
+          }
+    RealtimeServerEventResponseCreated:
+      type: "object"
+      description: |
+        Returned when a new Response is created. The first event of response creation,
+        where the response is in an initial state of `in_progress`.
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `response.created`."
+          x-stainless-const: true
+          const: "response.created"
+        response:
+          $ref: "#/components/schemas/RealtimeResponse"
+      required:
+        - "event_id"
+        - "type"
+        - "response"
+      x-oaiMeta:
+        name: "response.created"
+        group: "realtime"
+        example: |
+          {
+            "type": "response.created",
+            "event_id": "event_C9G8pqbTEddBSIxbBN6Os",
+            "response": {
+              "object": "realtime.response",
+              "id": "resp_C9G8p7IH2WxLbkgPNouYL",
+              "status": "in_progress",
+              "status_details": null,
+              "output": [],
+              "conversation_id": "conv_C9G8mmBkLhQJwCon3hoJN",
+              "output_modalities": [
+                "audio"
+              ],
+              "max_output_tokens": "inf",
+              "audio": {
+                "output": {
+                  "format": {
+                    "type": "audio/pcm",
+                    "rate": 24000
+                  },
+                  "voice": "marin"
+                }
+              },
+              "usage": null,
+              "metadata": null
+            },
+          }
+    RealtimeServerEventResponseDone:
+      type: "object"
+      description: |
+        Returned when a Response is done streaming. Always emitted, no matter the 
+        final state. The Response object included in the `response.done` event will 
+        include all output Items in the Response but will omit the raw audio data.
+        
+        Clients should check the `status` field of the Response to determine if it was successful
+        (`completed`) or if there was another outcome: `cancelled`, `failed`, or `incomplete`.
+        
+        A response will contain all output items that were generated during the response, excluding
+        any audio content.
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `response.done`."
+          x-stainless-const: true
+          const: "response.done"
+        response:
+          $ref: "#/components/schemas/RealtimeResponse"
+      required:
+        - "event_id"
+        - "type"
+        - "response"
+      x-oaiMeta:
+        name: "response.done"
+        group: "realtime"
+        example: |
+          {
+            "type": "response.done",
+            "event_id": "event_CCXHxcMy86rrKhBLDdqCh",
+            "response": {
+              "object": "realtime.response",
+              "id": "resp_CCXHw0UJld10EzIUXQCNh",
+              "status": "completed",
+              "status_details": null,
+              "output": [
+                {
+                  "id": "item_CCXHwGjjDUfOXbiySlK7i",
+                  "type": "message",
+                  "status": "completed",
+                  "role": "assistant",
+                  "content": [
+                    {
+                      "type": "output_audio",
+                      "transcript": "Loud and clear! I can hear you perfectly. How can I help you today?"
+                    }
+                  ]
+                }
+              ],
+              "conversation_id": "conv_CCXHsurMKcaVxIZvaCI5m",
+              "output_modalities": [
+                "audio"
+              ],
+              "max_output_tokens": "inf",
+              "audio": {
+                "output": {
+                  "format": {
+                    "type": "audio/pcm",
+                    "rate": 24000
+                  },
+                  "voice": "alloy"
+                }
+              },
+              "usage": {
+                "total_tokens": 253,
+                "input_tokens": 132,
+                "output_tokens": 121,
+                "input_token_details": {
+                  "text_tokens": 119,
+                  "audio_tokens": 13,
+                  "image_tokens": 0,
+                  "cached_tokens": 64,
+                  "cached_tokens_details": {
+                    "text_tokens": 64,
+                    "audio_tokens": 0,
+                    "image_tokens": 0
+                  }
+                },
+                "output_token_details": {
+                  "text_tokens": 30,
+                  "audio_tokens": 91
+                }
+              },
+              "metadata": null
+            }
+          }
+    RealtimeServerEventResponseOutputItemAdded:
+      type: "object"
+      description: "Returned when a new Item is created during Response generation."
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `response.output_item.added`."
+          x-stainless-const: true
+          const: "response.output_item.added"
+        response_id:
+          type: "string"
+          description: "The ID of the Response to which the item belongs."
+        output_index:
+          type: "integer"
+          description: "The index of the output item in the Response."
+        item:
+          $ref: "#/components/schemas/RealtimeConversationItem"
+      required:
+        - "event_id"
+        - "type"
+        - "response_id"
+        - "output_index"
+        - "item"
+      x-oaiMeta:
+        name: "response.output_item.added"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_3334",
+              "type": "response.output_item.added",
+              "response_id": "resp_001",
+              "output_index": 0,
+              "item": {
+                  "id": "msg_007",
+                  "object": "realtime.item",
+                  "type": "message",
+                  "status": "in_progress",
+                  "role": "assistant",
+                  "content": []
+              }
+          }
+    RealtimeServerEventResponseOutputItemDone:
+      type: "object"
+      description: |
+        Returned when an Item is done streaming. Also emitted when a Response is 
+        interrupted, incomplete, or cancelled.
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `response.output_item.done`."
+          x-stainless-const: true
+          const: "response.output_item.done"
+        response_id:
+          type: "string"
+          description: "The ID of the Response to which the item belongs."
+        output_index:
+          type: "integer"
+          description: "The index of the output item in the Response."
+        item:
+          $ref: "#/components/schemas/RealtimeConversationItem"
+      required:
+        - "event_id"
+        - "type"
+        - "response_id"
+        - "output_index"
+        - "item"
+      x-oaiMeta:
+        name: "response.output_item.done"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_3536",
+              "type": "response.output_item.done",
+              "response_id": "resp_001",
+              "output_index": 0,
+              "item": {
+                  "id": "msg_007",
+                  "object": "realtime.item",
+                  "type": "message",
+                  "status": "completed",
+                  "role": "assistant",
+                  "content": [
+                      {
+                          "type": "text",
+                          "text": "Sure, I can help with that."
+                      }
+                  ]
+              }
+          }
+    RealtimeServerEventResponseContentPartAdded:
+      type: "object"
+      description: |
+        Returned when a new content part is added to an assistant message item during
+        response generation.
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `response.content_part.added`."
+          x-stainless-const: true
+          const: "response.content_part.added"
+        response_id:
+          type: "string"
+          description: "The ID of the response."
+        item_id:
+          type: "string"
+          description: "The ID of the item to which the content part was added."
+        output_index:
+          type: "integer"
+          description: "The index of the output item in the response."
+        content_index:
+          type: "integer"
+          description: "The index of the content part in the item's content array."
+        part:
+          type: "object"
+          description: "The content part that was added."
+          properties:
+            type:
+              type: "string"
+              enum:
+                - "text"
+                - "audio"
+              description: "The content type (\"text\", \"audio\")."
+            text:
+              type: "string"
+              description: "The text content (if type is \"text\")."
+            audio:
+              type: "string"
+              description: "Base64-encoded audio data (if type is \"audio\")."
+            transcript:
+              type: "string"
+              description: "The transcript of the audio (if type is \"audio\")."
+      required:
+        - "event_id"
+        - "type"
+        - "response_id"
+        - "item_id"
+        - "output_index"
+        - "content_index"
+        - "part"
+      x-oaiMeta:
+        name: "response.content_part.added"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_3738",
+              "type": "response.content_part.added",
+              "response_id": "resp_001",
+              "item_id": "msg_007",
+              "output_index": 0,
+              "content_index": 0,
+              "part": {
+                  "type": "text",
+                  "text": ""
+              }
+          }
+    RealtimeServerEventResponseContentPartDone:
+      type: "object"
+      description: |
+        Returned when a content part is done streaming in an assistant message item.
+        Also emitted when a Response is interrupted, incomplete, or cancelled.
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `response.content_part.done`."
+          x-stainless-const: true
+          const: "response.content_part.done"
+        response_id:
+          type: "string"
+          description: "The ID of the response."
+        item_id:
+          type: "string"
+          description: "The ID of the item."
+        output_index:
+          type: "integer"
+          description: "The index of the output item in the response."
+        content_index:
+          type: "integer"
+          description: "The index of the content part in the item's content array."
+        part:
+          type: "object"
+          description: "The content part that is done."
+          properties:
+            type:
+              type: "string"
+              enum:
+                - "text"
+                - "audio"
+              description: "The content type (\"text\", \"audio\")."
+            text:
+              type: "string"
+              description: "The text content (if type is \"text\")."
+            audio:
+              type: "string"
+              description: "Base64-encoded audio data (if type is \"audio\")."
+            transcript:
+              type: "string"
+              description: "The transcript of the audio (if type is \"audio\")."
+      required:
+        - "event_id"
+        - "type"
+        - "response_id"
+        - "item_id"
+        - "output_index"
+        - "content_index"
+        - "part"
+      x-oaiMeta:
+        name: "response.content_part.done"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_3940",
+              "type": "response.content_part.done",
+              "response_id": "resp_001",
+              "item_id": "msg_007",
+              "output_index": 0,
+              "content_index": 0,
+              "part": {
+                  "type": "text",
+                  "text": "Sure, I can help with that."
+              }
+          }
+    RealtimeServerEventResponseTextDelta:
+      type: "object"
+      description: "Returned when the text value of an \"output_text\" content part is updated."
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `response.output_text.delta`."
+          x-stainless-const: true
+          const: "response.output_text.delta"
+        response_id:
+          type: "string"
+          description: "The ID of the response."
+        item_id:
+          type: "string"
+          description: "The ID of the item."
+        output_index:
+          type: "integer"
+          description: "The index of the output item in the response."
+        content_index:
+          type: "integer"
+          description: "The index of the content part in the item's content array."
+        delta:
+          type: "string"
+          description: "The text delta."
+      required:
+        - "event_id"
+        - "type"
+        - "response_id"
+        - "item_id"
+        - "output_index"
+        - "content_index"
+        - "delta"
+      x-oaiMeta:
+        name: "response.output_text.delta"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_4142",
+              "type": "response.output_text.delta",
+              "response_id": "resp_001",
+              "item_id": "msg_007",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "Sure, I can h"
+          }
+    RealtimeServerEventResponseTextDone:
+      type: "object"
+      description: |
+        Returned when the text value of an "output_text" content part is done streaming. Also
+        emitted when a Response is interrupted, incomplete, or cancelled.
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `response.output_text.done`."
+          x-stainless-const: true
+          const: "response.output_text.done"
+        response_id:
+          type: "string"
+          description: "The ID of the response."
+        item_id:
+          type: "string"
+          description: "The ID of the item."
+        output_index:
+          type: "integer"
+          description: "The index of the output item in the response."
+        content_index:
+          type: "integer"
+          description: "The index of the content part in the item's content array."
+        text:
+          type: "string"
+          description: "The final text content."
+      required:
+        - "event_id"
+        - "type"
+        - "response_id"
+        - "item_id"
+        - "output_index"
+        - "content_index"
+        - "text"
+      x-oaiMeta:
+        name: "response.output_text.done"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_4344",
+              "type": "response.output_text.done",
+              "response_id": "resp_001",
+              "item_id": "msg_007",
+              "output_index": 0,
+              "content_index": 0,
+              "text": "Sure, I can help with that."
+          }
+    RealtimeServerEventResponseAudioTranscriptDelta:
+      type: "object"
+      description: |
+        Returned when the model-generated transcription of audio output is updated.
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `response.output_audio_transcript.delta`."
+          x-stainless-const: true
+          const: "response.output_audio_transcript.delta"
+        response_id:
+          type: "string"
+          description: "The ID of the response."
+        item_id:
+          type: "string"
+          description: "The ID of the item."
+        output_index:
+          type: "integer"
+          description: "The index of the output item in the response."
+        content_index:
+          type: "integer"
+          description: "The index of the content part in the item's content array."
+        delta:
+          type: "string"
+          description: "The transcript delta."
+      required:
+        - "event_id"
+        - "type"
+        - "response_id"
+        - "item_id"
+        - "output_index"
+        - "content_index"
+        - "delta"
+      x-oaiMeta:
+        name: "response.output_audio_transcript.delta"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_4546",
+              "type": "response.output_audio_transcript.delta",
+              "response_id": "resp_001",
+              "item_id": "msg_008",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "Hello, how can I a"
+          }
+    RealtimeServerEventResponseAudioTranscriptDone:
+      type: "object"
+      description: |
+        Returned when the model-generated transcription of audio output is done
+        streaming. Also emitted when a Response is interrupted, incomplete, or
+        cancelled.
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `response.output_audio_transcript.done`."
+          x-stainless-const: true
+          const: "response.output_audio_transcript.done"
+        response_id:
+          type: "string"
+          description: "The ID of the response."
+        item_id:
+          type: "string"
+          description: "The ID of the item."
+        output_index:
+          type: "integer"
+          description: "The index of the output item in the response."
+        content_index:
+          type: "integer"
+          description: "The index of the content part in the item's content array."
+        transcript:
+          type: "string"
+          description: "The final transcript of the audio."
+      required:
+        - "event_id"
+        - "type"
+        - "response_id"
+        - "item_id"
+        - "output_index"
+        - "content_index"
+        - "transcript"
+      x-oaiMeta:
+        name: "response.output_audio_transcript.done"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_4748",
+              "type": "response.output_audio_transcript.done",
+              "response_id": "resp_001",
+              "item_id": "msg_008",
+              "output_index": 0,
+              "content_index": 0,
+              "transcript": "Hello, how can I assist you today?"
+          }
+    RealtimeServerEventResponseAudioDelta:
+      type: "object"
+      description: "Returned when the model-generated audio is updated."
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `response.output_audio.delta`."
+          x-stainless-const: true
+          const: "response.output_audio.delta"
+        response_id:
+          type: "string"
+          description: "The ID of the response."
+        item_id:
+          type: "string"
+          description: "The ID of the item."
+        output_index:
+          type: "integer"
+          description: "The index of the output item in the response."
+        content_index:
+          type: "integer"
+          description: "The index of the content part in the item's content array."
+        delta:
+          type: "string"
+          description: "Base64-encoded audio data delta."
+      required:
+        - "event_id"
+        - "type"
+        - "response_id"
+        - "item_id"
+        - "output_index"
+        - "content_index"
+        - "delta"
+      x-oaiMeta:
+        name: "response.output_audio.delta"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_4950",
+              "type": "response.output_audio.delta",
+              "response_id": "resp_001",
+              "item_id": "msg_008",
+              "output_index": 0,
+              "content_index": 0,
+              "delta": "Base64EncodedAudioDelta"
+          }
+    RealtimeServerEventResponseAudioDone:
+      type: "object"
+      description: |
+        Returned when the model-generated audio is done. Also emitted when a Response
+        is interrupted, incomplete, or cancelled.
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `response.output_audio.done`."
+          x-stainless-const: true
+          const: "response.output_audio.done"
+        response_id:
+          type: "string"
+          description: "The ID of the response."
+        item_id:
+          type: "string"
+          description: "The ID of the item."
+        output_index:
+          type: "integer"
+          description: "The index of the output item in the response."
+        content_index:
+          type: "integer"
+          description: "The index of the content part in the item's content array."
+      required:
+        - "event_id"
+        - "type"
+        - "response_id"
+        - "item_id"
+        - "output_index"
+        - "content_index"
+      x-oaiMeta:
+        name: "response.output_audio.done"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_5152",
+              "type": "response.output_audio.done",
+              "response_id": "resp_001",
+              "item_id": "msg_008",
+              "output_index": 0,
+              "content_index": 0
+          }
+    RealtimeServerEventResponseFunctionCallArgumentsDelta:
+      type: "object"
+      description: |
+        Returned when the model-generated function call arguments are updated.
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: |
+            The event type, must be `response.function_call_arguments.delta`.
+          x-stainless-const: true
+          const: "response.function_call_arguments.delta"
+        response_id:
+          type: "string"
+          description: "The ID of the response."
+        item_id:
+          type: "string"
+          description: "The ID of the function call item."
+        output_index:
+          type: "integer"
+          description: "The index of the output item in the response."
+        call_id:
+          type: "string"
+          description: "The ID of the function call."
+        delta:
+          type: "string"
+          description: "The arguments delta as a JSON string."
+      required:
+        - "event_id"
+        - "type"
+        - "response_id"
+        - "item_id"
+        - "output_index"
+        - "call_id"
+        - "delta"
+      x-oaiMeta:
+        name: "response.function_call_arguments.delta"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_5354",
+              "type": "response.function_call_arguments.delta",
+              "response_id": "resp_002",
+              "item_id": "fc_001",
+              "output_index": 0,
+              "call_id": "call_001",
+              "delta": "{\"location\": \"San\""
+          }
+    RealtimeServerEventResponseFunctionCallArgumentsDone:
+      type: "object"
+      description: |
+        Returned when the model-generated function call arguments are done streaming.
+        Also emitted when a Response is interrupted, incomplete, or cancelled.
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: |
+            The event type, must be `response.function_call_arguments.done`.
+          x-stainless-const: true
+          const: "response.function_call_arguments.done"
+        response_id:
+          type: "string"
+          description: "The ID of the response."
+        item_id:
+          type: "string"
+          description: "The ID of the function call item."
+        output_index:
+          type: "integer"
+          description: "The index of the output item in the response."
+        call_id:
+          type: "string"
+          description: "The ID of the function call."
+        arguments:
+          type: "string"
+          description: "The final arguments as a JSON string."
+      required:
+        - "event_id"
+        - "type"
+        - "response_id"
+        - "item_id"
+        - "output_index"
+        - "call_id"
+        - "arguments"
+      x-oaiMeta:
+        name: "response.function_call_arguments.done"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_5556",
+              "type": "response.function_call_arguments.done",
+              "response_id": "resp_002",
+              "item_id": "fc_001",
+              "output_index": 0,
+              "call_id": "call_001",
+              "arguments": "{\"location\": \"San Francisco\"}"
+          }
+    RealtimeServerEventResponseMCPCallArgumentsDelta:
+      type: "object"
+      description: "Returned when MCP tool call arguments are updated during response generation."
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `response.mcp_call_arguments.delta`."
+          x-stainless-const: true
+          const: "response.mcp_call_arguments.delta"
+        response_id:
+          type: "string"
+          description: "The ID of the response."
+        item_id:
+          type: "string"
+          description: "The ID of the MCP tool call item."
+        output_index:
+          type: "integer"
+          description: "The index of the output item in the response."
+        delta:
+          type: "string"
+          description: "The JSON-encoded arguments delta."
+        obfuscation:
+          anyOf:
+            - type: "string"
+              description: "If present, indicates the delta text was obfuscated."
+            - type: "null"
+      required:
+        - "event_id"
+        - "type"
+        - "response_id"
+        - "item_id"
+        - "output_index"
+        - "delta"
+      x-oaiMeta:
+        name: "response.mcp_call_arguments.delta"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_6201",
+              "type": "response.mcp_call_arguments.delta",
+              "response_id": "resp_001",
+              "item_id": "mcp_call_001",
+              "output_index": 0,
+              "delta": "{\"partial\":true}"
+          }
+    RealtimeServerEventResponseMCPCallArgumentsDone:
+      type: "object"
+      description: "Returned when MCP tool call arguments are finalized during response generation."
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `response.mcp_call_arguments.done`."
+          x-stainless-const: true
+          const: "response.mcp_call_arguments.done"
+        response_id:
+          type: "string"
+          description: "The ID of the response."
+        item_id:
+          type: "string"
+          description: "The ID of the MCP tool call item."
+        output_index:
+          type: "integer"
+          description: "The index of the output item in the response."
+        arguments:
+          type: "string"
+          description: "The final JSON-encoded arguments string."
+      required:
+        - "event_id"
+        - "type"
+        - "response_id"
+        - "item_id"
+        - "output_index"
+        - "arguments"
+      x-oaiMeta:
+        name: "response.mcp_call_arguments.done"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_6202",
+              "type": "response.mcp_call_arguments.done",
+              "response_id": "resp_001",
+              "item_id": "mcp_call_001",
+              "output_index": 0,
+              "arguments": "{\"q\":\"docs\"}"
+          }
+    RealtimeServerEventResponseMCPCallInProgress:
+      type: "object"
+      description: "Returned when an MCP tool call has started and is in progress."
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `response.mcp_call.in_progress`."
+          x-stainless-const: true
+          const: "response.mcp_call.in_progress"
+        output_index:
+          type: "integer"
+          description: "The index of the output item in the response."
+        item_id:
+          type: "string"
+          description: "The ID of the MCP tool call item."
+      required:
+        - "event_id"
+        - "type"
+        - "output_index"
+        - "item_id"
+      x-oaiMeta:
+        name: "response.mcp_call.in_progress"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_6301",
+              "type": "response.mcp_call.in_progress",
+              "output_index": 0,
+              "item_id": "mcp_call_001"
+          }
+    RealtimeServerEventResponseMCPCallCompleted:
+      type: "object"
+      description: "Returned when an MCP tool call has completed successfully."
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `response.mcp_call.completed`."
+          x-stainless-const: true
+          const: "response.mcp_call.completed"
+        output_index:
+          type: "integer"
+          description: "The index of the output item in the response."
+        item_id:
+          type: "string"
+          description: "The ID of the MCP tool call item."
+      required:
+        - "event_id"
+        - "type"
+        - "output_index"
+        - "item_id"
+      x-oaiMeta:
+        name: "response.mcp_call.completed"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_6302",
+              "type": "response.mcp_call.completed",
+              "output_index": 0,
+              "item_id": "mcp_call_001"
+          }
+    RealtimeServerEventResponseMCPCallFailed:
+      type: "object"
+      description: "Returned when an MCP tool call has failed."
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `response.mcp_call.failed`."
+          x-stainless-const: true
+          const: "response.mcp_call.failed"
+        output_index:
+          type: "integer"
+          description: "The index of the output item in the response."
+        item_id:
+          type: "string"
+          description: "The ID of the MCP tool call item."
+      required:
+        - "event_id"
+        - "type"
+        - "output_index"
+        - "item_id"
+      x-oaiMeta:
+        name: "response.mcp_call.failed"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_6303",
+              "type": "response.mcp_call.failed",
+              "output_index": 0,
+              "item_id": "mcp_call_001"
+          }
+    RealtimeServerEventMCPListToolsInProgress:
+      type: "object"
+      description: "Returned when listing MCP tools is in progress for an item."
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `mcp_list_tools.in_progress`."
+          x-stainless-const: true
+          const: "mcp_list_tools.in_progress"
+        item_id:
+          type: "string"
+          description: "The ID of the MCP list tools item."
+      required:
+        - "event_id"
+        - "type"
+        - "item_id"
+      x-oaiMeta:
+        name: "mcp_list_tools.in_progress"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_6101",
+              "type": "mcp_list_tools.in_progress",
+              "item_id": "mcp_list_tools_001"
+          }
+    RealtimeServerEventMCPListToolsCompleted:
+      type: "object"
+      description: "Returned when listing MCP tools has completed for an item."
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `mcp_list_tools.completed`."
+          x-stainless-const: true
+          const: "mcp_list_tools.completed"
+        item_id:
+          type: "string"
+          description: "The ID of the MCP list tools item."
+      required:
+        - "event_id"
+        - "type"
+        - "item_id"
+      x-oaiMeta:
+        name: "mcp_list_tools.completed"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_6102",
+              "type": "mcp_list_tools.completed",
+              "item_id": "mcp_list_tools_001"
+          }
+    RealtimeServerEventMCPListToolsFailed:
+      type: "object"
+      description: "Returned when listing MCP tools has failed for an item."
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `mcp_list_tools.failed`."
+          x-stainless-const: true
+          const: "mcp_list_tools.failed"
+        item_id:
+          type: "string"
+          description: "The ID of the MCP list tools item."
+      required:
+        - "event_id"
+        - "type"
+        - "item_id"
+      x-oaiMeta:
+        name: "mcp_list_tools.failed"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_6103",
+              "type": "mcp_list_tools.failed",
+              "item_id": "mcp_list_tools_001"
+          }
+    RealtimeServerEventRateLimitsUpdated:
+      type: "object"
+      description: |
+        Emitted at the beginning of a Response to indicate the updated rate limits. 
+        When a Response is created some tokens will be "reserved" for the output 
+        tokens, the rate limits shown here reflect that reservation, which is then 
+        adjusted accordingly once the Response is completed.
+      properties:
+        event_id:
+          type: "string"
+          description: "The unique ID of the server event."
+        type:
+          description: "The event type, must be `rate_limits.updated`."
+          x-stainless-const: true
+          const: "rate_limits.updated"
+        rate_limits:
+          type: "array"
+          description: "List of rate limit information."
+          items:
+            type: "object"
+            properties:
+              name:
+                type: "string"
+                enum:
+                  - "requests"
+                  - "tokens"
+                description: |
+                  The name of the rate limit (`requests`, `tokens`).
+              limit:
+                type: "integer"
+                description: "The maximum allowed value for the rate limit."
+              remaining:
+                type: "integer"
+                description: "The remaining value before the limit is reached."
+              reset_seconds:
+                type: "number"
+                description: "Seconds until the rate limit resets."
+      required:
+        - "event_id"
+        - "type"
+        - "rate_limits"
+      x-oaiMeta:
+        name: "rate_limits.updated"
+        group: "realtime"
+        example: |
+          {
+              "event_id": "event_5758",
+              "type": "rate_limits.updated",
+              "rate_limits": [
+                  {
+                      "name": "requests",
+                      "limit": 1000,
+                      "remaining": 999,
+                      "reset_seconds": 60
+                  },
+                  {
+                      "name": "tokens",
+                      "limit": 50000,
+                      "remaining": 49950,
+                      "reset_seconds": 60
+                  }
+              ]
+          }
+    RealtimeCreateClientSecretRequest:
+      type: "object"
+      title: "Realtime client secret creation request"
+      description: |
+        Create a session and client secret for the Realtime API. The request can specify
+        either a realtime or a transcription session configuration.
+        [Learn more about the Realtime API](https://platform.openai.com/docs/guides/realtime).
+      properties:
+        expires_after:
+          type: "object"
+          title: "Client secret expiration"
+          description: |
+            Configuration for the client secret expiration. Expiration refers to the time after which
+            a client secret will no longer be valid for creating sessions. The session itself may
+            continue after that time once started. A secret can be used to create multiple sessions
+            until it expires.
+          properties:
+            anchor:
+              type: "string"
+              enum:
+                - "created_at"
+              description: |
+                The anchor point for the client secret expiration, meaning that `seconds` will be added to the `created_at` time of the client secret to produce an expiration timestamp. Only `created_at` is currently supported.
+              default: "created_at"
+              x-stainless-const: true
+            seconds:
+              type: "integer"
+              description: |
+                The number of seconds from the anchor point to the expiration. Select a value between `10` and `7200` (2 hours). This default to 600 seconds (10 minutes) if not specified.
+              minimum: 10
+              maximum: 7200
+              default: 600
+        session:
+          title: "Session configuration"
+          description: |
+            Session configuration to use for the client secret. Choose either a realtime
+            session or a transcription session.
+          anyOf:
+            - $ref: "#/components/schemas/RealtimeSessionCreateRequestGA"
+            - $ref: "#/components/schemas/RealtimeTranscriptionSessionCreateRequestGA"
+          discriminator:
+            propertyName: "type"
+    RealtimeSessionCreateRequestGA:
+      type: "object"
+      title: "Realtime session configuration"
+      description: "Realtime session object configuration."
+      properties:
+        type:
+          type: "string"
+          description: |
+            The type of session to create. Always `realtime` for the Realtime API.
+          enum:
+            - "realtime"
+          x-stainless-const: true
+        output_modalities:
+          type: "array"
+          description: |
+            The set of modalities the model can respond with. It defaults to `["audio"]`, indicating
+            that the model will respond with audio plus a transcript. `["text"]` can be used to make
+            the model respond with text only. It is not possible to request both `text` and `audio` at the same time.
+          default:
+            - "audio"
+          items:
+            type: "string"
+            enum:
+              - "text"
+              - "audio"
+        model:
+          anyOf:
+            - type: "string"
+            - type: "string"
+              enum:
+                - "gpt-realtime"
+                - "gpt-realtime-2025-08-28"
+                - "gpt-4o-realtime-preview"
+                - "gpt-4o-realtime-preview-2024-10-01"
+                - "gpt-4o-realtime-preview-2024-12-17"
+                - "gpt-4o-realtime-preview-2025-06-03"
+                - "gpt-4o-mini-realtime-preview"
+                - "gpt-4o-mini-realtime-preview-2024-12-17"
+              x-stainless-nominal: false
+          description: |
+            The Realtime model used for this session.
+        instructions:
+          type: "string"
+          description: |
+            The default system instructions (i.e. system message) prepended to model calls. This field allows the client to guide the model on desired responses. The model can be instructed on response content and format, (e.g. "be extremely succinct", "act friendly", "here are examples of good responses") and on audio behavior (e.g. "talk quickly", "inject emotion into your voice", "laugh frequently"). The instructions are not guaranteed to be followed by the model, but they provide guidance to the model on the desired behavior.
+            
+            Note that the server sets default instructions which will be used if this field is not set and are visible in the `session.created` event at the start of the session.
+        audio:
+          type: "object"
+          description: |
+            Configuration for input and output audio.
+          properties:
+            input:
+              type: "object"
+              properties:
+                format:
+                  $ref: "#/components/schemas/RealtimeAudioFormats"
+                  description: "The format of the input audio."
+                transcription:
+                  description: |
+                    Configuration for input audio transcription, defaults to off and can be set to `null` to turn off once on. Input audio transcription is not native to the model, since the model consumes audio directly. Transcription runs asynchronously through [the /audio/transcriptions endpoint](https://platform.openai.com/docs/api-reference/audio/createTranscription) and should be treated as guidance of input audio content rather than precisely what the model heard. The client can optionally set the language and prompt for transcription, these offer additional guidance to the transcription service.
+                  $ref: "#/components/schemas/AudioTranscription"
+                noise_reduction:
+                  type: "object"
+                  description: |
+                    Configuration for input audio noise reduction. This can be set to `null` to turn off.
+                    Noise reduction filters audio added to the input audio buffer before it is sent to VAD and the model.
+                    Filtering the audio can improve VAD and turn detection accuracy (reducing false positives) and model performance by improving perception of the input audio.
+                  properties:
+                    type:
+                      $ref: "#/components/schemas/NoiseReductionType"
+                turn_detection:
+                  $ref: "#/components/schemas/RealtimeTurnDetection"
+            output:
+              type: "object"
+              properties:
+                format:
+                  $ref: "#/components/schemas/RealtimeAudioFormats"
+                  description: "The format of the output audio."
+                voice:
+                  $ref: "#/components/schemas/VoiceIdsShared"
+                  default: "alloy"
+                  description: |
+                    The voice the model uses to respond. Voice cannot be changed during the
+                    session once the model has responded with audio at least once. Current
+                    voice options are `alloy`, `ash`, `ballad`, `coral`, `echo`, `sage`,
+                    `shimmer`, `verse`, `marin`, and `cedar`. We recommend `marin` and `cedar` for
+                    best quality.
+                speed:
+                  type: "number"
+                  default: 1
+                  maximum: 1.5
+                  minimum: 0.25
+                  description: |
+                    The speed of the model's spoken response as a multiple of the original speed.
+                    1.0 is the default speed. 0.25 is the minimum speed. 1.5 is the maximum speed. This value can only be changed in between model turns, not while a response is in progress.
+                    
+                    This parameter is a post-processing adjustment to the audio after it is generated, it's
+                    also possible to prompt the model to speak faster or slower.
+        include:
+          type: "array"
+          items:
+            type: "string"
+            enum:
+              - "item.input_audio_transcription.logprobs"
+          description: |
+            Additional fields to include in server outputs.
+            
+            `item.input_audio_transcription.logprobs`: Include logprobs for input audio transcription.
+        tracing:
+          title: "Tracing Configuration"
+          description: |
+            Realtime API can write session traces to the [Traces Dashboard](/logs?api=traces). Set to null to disable tracing. Once
+            tracing is enabled for a session, the configuration cannot be modified.
+            
+            `auto` will create a trace for the session with default values for the
+            workflow name, group id, and metadata.
+          nullable: true
+          anyOf:
+            - type: "string"
+              default: "auto"
+              description: |
+                Default tracing mode for the session.
+              enum:
+                - "auto"
+              x-stainless-const: true
+            - type: "object"
+              title: "Tracing Configuration"
+              description: |
+                Granular configuration for tracing.
+              properties:
+                workflow_name:
+                  type: "string"
+                  description: |
+                    The name of the workflow to attach to this trace. This is used to
+                    name the trace in the Traces Dashboard.
+                group_id:
+                  type: "string"
+                  description: |
+                    The group id to attach to this trace to enable filtering and
+                    grouping in the Traces Dashboard.
+                metadata:
+                  type: "object"
+                  description: |
+                    The arbitrary metadata to attach to this trace to enable
+                    filtering in the Traces Dashboard.
+        tools:
+          type: "array"
+          description: "Tools available to the model."
+          items:
+            anyOf:
+              - $ref: "#/components/schemas/RealtimeFunctionTool"
+              - $ref: "#/components/schemas/MCPTool"
+            discriminator:
+              propertyName: "type"
+        tool_choice:
+          description: |
+            How the model chooses tools. Provide one of the string modes or force a specific
+            function/MCP tool.
+          default: "auto"
+          anyOf:
+            - $ref: "#/components/schemas/ToolChoiceOptions"
+            - $ref: "#/components/schemas/ToolChoiceFunction"
+            - $ref: "#/components/schemas/ToolChoiceMCP"
+        max_output_tokens:
+          description: |
+            Maximum number of output tokens for a single assistant response,
+            inclusive of tool calls. Provide an integer between 1 and 4096 to
+            limit output tokens, or `inf` for the maximum available tokens for a
+            given model. Defaults to `inf`.
+          anyOf:
+            - type: "integer"
+            - type: "string"
+              enum:
+                - "inf"
+              x-stainless-const: true
+        truncation:
+          $ref: "#/components/schemas/RealtimeTruncation"
+        prompt:
+          $ref: "#/components/schemas/Prompt"
+      required:
+        - "type"
+    RealtimeAudioFormats:
+      anyOf:
+        - type: "object"
+          title: "PCM audio format"
+          description: "The PCM audio format. Only a 24kHz sample rate is supported."
+          properties:
+            type:
+              type: "string"
+              description: "The audio format. Always `audio/pcm`."
+              enum:
+                - "audio/pcm"
+            rate:
+              type: "integer"
+              description: "The sample rate of the audio. Always `24000`."
+              enum:
+                - 24000
+        - type: "object"
+          title: "PCMU audio format"
+          description: "The G.711 μ-law format."
+          properties:
+            type:
+              type: "string"
+              description: "The audio format. Always `audio/pcmu`."
+              enum:
+                - "audio/pcmu"
+        - type: "object"
+          title: "PCMA audio format"
+          description: "The G.711 A-law format."
+          properties:
+            type:
+              type: "string"
+              description: "The audio format. Always `audio/pcma`."
+              enum:
+                - "audio/pcma"
+      discriminator:
+        propertyName: "type"
+    AudioTranscription:
+      type: "object"
+      properties:
+        model:
+          type: "string"
+          description: |
+            The model to use for transcription. Current options are `whisper-1`, `gpt-4o-transcribe-latest`, `gpt-4o-mini-transcribe`, and `gpt-4o-transcribe`.
+          enum:
+            - "whisper-1"
+            - "gpt-4o-transcribe-latest"
+            - "gpt-4o-mini-transcribe"
+            - "gpt-4o-transcribe"
+        language:
+          type: "string"
+          description: |
+            The language of the input audio. Supplying the input language in
+            [ISO-639-1](https://en.wikipedia.org/wiki/List_of_ISO_639-1_codes) (e.g. `en`) format
+            will improve accuracy and latency.
+        prompt:
+          type: "string"
+          description: |
+            An optional text to guide the model's style or continue a previous audio
+            segment.
+            For `whisper-1`, the [prompt is a list of keywords](https://platform.openai.com/docs/guides/speech-to-text#prompting).
+            For `gpt-4o-transcribe` models, the prompt is a free text string, for example "expect words related to technology".
+    NoiseReductionType:
+      type: "string"
+      enum:
+        - "near_field"
+        - "far_field"
+      description: |
+        Type of noise reduction. `near_field` is for close-talking microphones such as headphones, `far_field` is for far-field microphones such as laptop or conference room microphones.
+    RealtimeTurnDetection:
+      anyOf:
+        - title: "Realtime Turn Detection"
+          description: |
+            Configuration for turn detection, ether Server VAD or Semantic VAD. This can be set to `null` to turn off, in which case the client must manually trigger model response.
+            
+            Server VAD means that the model will detect the start and end of speech based on audio volume and respond at the end of user speech.
+            
+            Semantic VAD is more advanced and uses a turn detection model (in conjunction with VAD) to semantically estimate whether the user has finished speaking, then dynamically sets a timeout based on this probability. For example, if user audio trails off with "uhhm", the model will score a low probability of turn end and wait longer for the user to continue speaking. This can be useful for more natural conversations, but may have a higher latency.
+          discriminator:
+            propertyName: "type"
+          anyOf:
+            - type: "object"
+              title: "Server VAD"
+              description: "Server-side voice activity detection (VAD) which flips on when user speech is detected and off after a period of silence."
+              required:
+                - "type"
+              properties:
+                type:
+                  type: "string"
+                  default: "server_vad"
+                  const: "server_vad"
+                  description: |
+                    Type of turn detection, `server_vad` to turn on simple Server VAD.
+                threshold:
+                  type: "number"
+                  description: |
+                    Used only for `server_vad` mode. Activation threshold for VAD (0.0 to 1.0), this defaults to 0.5. A
+                    higher threshold will require louder audio to activate the model, and
+                    thus might perform better in noisy environments.
+                prefix_padding_ms:
+                  type: "integer"
+                  description: |
+                    Used only for `server_vad` mode. Amount of audio to include before the VAD detected speech (in
+                    milliseconds). Defaults to 300ms.
+                silence_duration_ms:
+                  type: "integer"
+                  description: |
+                    Used only for `server_vad` mode. Duration of silence to detect speech stop (in milliseconds). Defaults
+                    to 500ms. With shorter values the model will respond more quickly,
+                    but may jump in on short pauses from the user.
+                create_response:
+                  type: "boolean"
+                  default: true
+                  description: |
+                    Whether or not to automatically generate a response when a VAD stop event occurs.
+                interrupt_response:
+                  type: "boolean"
+                  default: true
+                  description: |
+                    Whether or not to automatically interrupt any ongoing response with output to the default
+                    conversation (i.e. `conversation` of `auto`) when a VAD start event occurs.
+                idle_timeout_ms:
+                  anyOf:
+                    - type: "integer"
+                      minimum: 5000
+                      maximum: 30000
+                      description: |
+                        Optional timeout after which a model response will be triggered automatically. This is
+                        useful for situations in which a long pause from the user is unexpected, such as a phone
+                        call. The model will effectively prompt the user to continue the conversation based
+                        on the current context.
+                        
+                        The timeout value will be applied after the last model response's audio has finished playing,
+                        i.e. it's set to the `response.done` time plus audio playback duration.
+                        
+                        An `input_audio_buffer.timeout_triggered` event (plus events
+                        associated with the Response) will be emitted when the timeout is reached.
+                        Idle timeout is currently only supported for `server_vad` mode.
+                    - type: "null"
+            - type: "object"
+              title: "Semantic VAD"
+              description: "Server-side semantic turn detection which uses a model to determine when the user has finished speaking."
+              required:
+                - "type"
+              properties:
+                type:
+                  type: "string"
+                  const: "semantic_vad"
+                  description: |
+                    Type of turn detection, `semantic_vad` to turn on Semantic VAD.
+                eagerness:
+                  type: "string"
+                  default: "auto"
+                  enum:
+                    - "low"
+                    - "medium"
+                    - "high"
+                    - "auto"
+                  description: |
+                    Used only for `semantic_vad` mode. The eagerness of the model to respond. `low` will wait longer for the user to continue speaking, `high` will respond more quickly. `auto` is the default and is equivalent to `medium`. `low`, `medium`, and `high` have max timeouts of 8s, 4s, and 2s respectively.
+                create_response:
+                  type: "boolean"
+                  default: true
+                  description: |
+                    Whether or not to automatically generate a response when a VAD stop event occurs.
+                interrupt_response:
+                  type: "boolean"
+                  default: true
+                  description: |
+                    Whether or not to automatically interrupt any ongoing response with output to the default
+                    conversation (i.e. `conversation` of `auto`) when a VAD start event occurs.
+        - type: "null"
+    VoiceIdsShared:
+      example: "ash"
+      anyOf:
+        - type: "string"
+        - type: "string"
+          enum:
+            - "alloy"
+            - "ash"
+            - "ballad"
+            - "coral"
+            - "echo"
+            - "sage"
+            - "shimmer"
+            - "verse"
+            - "marin"
+            - "cedar"
+    RealtimeFunctionTool:
+      type: "object"
+      title: "Function tool"
+      properties:
+        type:
+          type: "string"
+          enum:
+            - "function"
+          description: "The type of the tool, i.e. `function`."
+          x-stainless-const: true
+        name:
+          type: "string"
+          description: "The name of the function."
+        description:
+          type: "string"
+          description: |
+            The description of the function, including guidance on when and how
+            to call it, and guidance about what to tell the user when calling
+            (if anything).
+        parameters:
+          type: "object"
+          description: "Parameters of the function in JSON Schema."
+    MCPTool:
+      type: "object"
+      title: "MCP tool"
+      description: |
+        Give the model access to additional tools via remote Model Context Protocol
+        (MCP) servers. [Learn more about MCP](https://platform.openai.com/docs/guides/tools-remote-mcp).
+      properties:
+        type:
+          type: "string"
+          enum:
+            - "mcp"
+          description: "The type of the MCP tool. Always `mcp`."
+          x-stainless-const: true
+        server_label:
+          type: "string"
+          description: |
+            A label for this MCP server, used to identify it in tool calls.
+        server_url:
+          type: "string"
+          description: |
+            The URL for the MCP server. One of `server_url` or `connector_id` must be
+            provided.
+        connector_id:
+          type: "string"
+          enum:
+            - "connector_dropbox"
+            - "connector_gmail"
+            - "connector_googlecalendar"
+            - "connector_googledrive"
+            - "connector_microsoftteams"
+            - "connector_outlookcalendar"
+            - "connector_outlookemail"
+            - "connector_sharepoint"
+          description: |
+            Identifier for service connectors, like those available in ChatGPT. One of
+            `server_url` or `connector_id` must be provided. Learn more about service
+            connectors [here](https://platform.openai.com/docs/guides/tools-remote-mcp#connectors).
+            
+            Currently supported `connector_id` values are:
+            
+            - Dropbox: `connector_dropbox`
+            - Gmail: `connector_gmail`
+            - Google Calendar: `connector_googlecalendar`
+            - Google Drive: `connector_googledrive`
+            - Microsoft Teams: `connector_microsoftteams`
+            - Outlook Calendar: `connector_outlookcalendar`
+            - Outlook Email: `connector_outlookemail`
+            - SharePoint: `connector_sharepoint`
+        authorization:
+          type: "string"
+          description: |
+            An OAuth access token that can be used with a remote MCP server, either
+            with a custom MCP server URL or a service connector. Your application
+            must handle the OAuth authorization flow and provide the token here.
+        server_description:
+          type: "string"
+          description: |
+            Optional description of the MCP server, used to provide more context.
+        headers:
+          anyOf:
+            - type: "object"
+              additionalProperties:
+                type: "string"
+              description: |
+                Optional HTTP headers to send to the MCP server. Use for authentication
+                or other purposes.
+            - type: "null"
+        allowed_tools:
+          anyOf:
+            - description: |
+                List of allowed tool names or a filter object.
+              anyOf:
+                - type: "array"
+                  title: "MCP allowed tools"
+                  description: "A string array of allowed tool names"
+                  items:
+                    type: "string"
+                - $ref: "#/components/schemas/MCPToolFilter"
+            - type: "null"
+        require_approval:
+          anyOf:
+            - description: "Specify which of the MCP server's tools require approval."
+              default: "always"
+              anyOf:
+                - type: "object"
+                  title: "MCP tool approval filter"
+                  description: |
+                    Specify which of the MCP server's tools require approval. Can be
+                    `always`, `never`, or a filter object associated with tools
+                    that require approval.
+                  properties:
+                    always:
+                      $ref: "#/components/schemas/MCPToolFilter"
+                    never:
+                      $ref: "#/components/schemas/MCPToolFilter"
+                  additionalProperties: false
+                - type: "string"
+                  title: "MCP tool approval setting"
+                  description: |
+                    Specify a single approval policy for all tools. One of `always` or
+                    `never`. When set to `always`, all tools will require approval. When
+                    set to `never`, all tools will not require approval.
+                  enum:
+                    - "always"
+                    - "never"
+            - type: "null"
+      required:
+        - "type"
+        - "server_label"
+    MCPToolFilter:
+      type: "object"
+      title: "MCP tool filter"
+      description: |
+        A filter object to specify which tools are allowed.
+      properties:
+        tool_names:
+          type: "array"
+          title: "MCP allowed tools"
+          items:
+            type: "string"
+          description: "List of allowed tool names."
+        read_only:
+          type: "boolean"
+          description: |
+            Indicates whether or not a tool modifies data or is read-only. If an
+            MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
+            it will match this filter.
+      required: []
+      additionalProperties: false
+    ToolChoiceOptions:
+      type: "string"
+      title: "Tool choice mode"
+      description: |
+        Controls which (if any) tool is called by the model.
+        
+        `none` means the model will not call any tool and instead generates a message.
+        
+        `auto` means the model can pick between generating a message or calling one or
+        more tools.
+        
+        `required` means the model must call one or more tools.
+      enum:
+        - "none"
+        - "auto"
+        - "required"
+    ToolChoiceFunction:
+      type: "object"
+      title: "Function tool"
+      description: |
+        Use this option to force the model to call a specific function.
+      properties:
+        type:
+          type: "string"
+          enum:
+            - "function"
+          description: "For function calling, the type is always `function`."
+          x-stainless-const: true
+        name:
+          type: "string"
+          description: "The name of the function to call."
+      required:
+        - "type"
+        - "name"
+    ToolChoiceMCP:
+      type: "object"
+      title: "MCP tool"
+      description: |
+        Use this option to force the model to call a specific tool on a remote MCP server.
+      properties:
+        type:
+          type: "string"
+          enum:
+            - "mcp"
+          description: "For MCP tools, the type is always `mcp`."
+          x-stainless-const: true
+        server_label:
+          type: "string"
+          description: |
+            The label of the MCP server to use.
+        name:
+          anyOf:
+            - type: "string"
+              description: |
+                The name of the tool to call on the server.
+            - type: "null"
+      required:
+        - "type"
+        - "server_label"
+    RealtimeTruncation:
+      title: "Realtime Truncation Controls"
+      description: |
+        Controls how the realtime conversation is truncated prior to model inference.
+        The default is `auto`.
+      anyOf:
+        - type: "string"
+          description: "The truncation strategy to use for the session. `auto` is the default truncation strategy. `disabled` will disable truncation and emit errors when the conversation exceeds the input token limit."
+          enum:
+            - "auto"
+            - "disabled"
+          title: "RealtimeTruncationStrategy"
+        - type: "object"
+          title: "Retention ratio truncation"
+          description: "Retain a fraction of the conversation tokens when the conversation exceeds the input token limit. This allows you to amortize truncations across multiple turns, which can help improve cached token usage."
+          properties:
+            type:
+              type: "string"
+              enum:
+                - "retention_ratio"
+              description: "Use retention ratio truncation."
+              x-stainless-const: true
+            retention_ratio:
+              type: "number"
+              description: |
+                Fraction of post-instruction conversation tokens to retain (0.0 - 1.0) when the conversation exceeds the input token limit.
+              minimum: 0
+              maximum: 1
+          required:
+            - "type"
+            - "retention_ratio"
+    Prompt:
+      anyOf:
+        - type: "object"
+          description: |
+            Reference to a prompt template and its variables.
+            [Learn more](https://platform.openai.com/docs/guides/text?api-mode=responses#reusable-prompts).
+          required:
+            - "id"
+          properties:
+            id:
+              type: "string"
+              description: "The unique identifier of the prompt template to use."
+            version:
+              anyOf:
+                - type: "string"
+                  description: "Optional version of the prompt template."
+                - type: "null"
+            variables:
+              $ref: "#/components/schemas/ResponsePromptVariables"
+        - type: "null"
+    ResponsePromptVariables:
+      anyOf:
+        - type: "object"
+          title: "Prompt Variables"
+          description: |
+            Optional map of values to substitute in for variables in your
+            prompt. The substitution values can either be strings, or other
+            Response input types like images or files.
+          x-oaiExpandable: true
+          x-oaiTypeLabel: "map"
+          additionalProperties:
+            x-oaiExpandable: true
+            x-oaiTypeLabel: "map"
+            anyOf:
+              - type: "string"
+              - $ref: "#/components/schemas/InputTextContent"
+              - $ref: "#/components/schemas/InputImageContent"
+              - $ref: "#/components/schemas/InputFileContent"
+        - type: "null"
+    InputTextContent:
+      properties:
+        type:
+          type: "string"
+          enum:
+            - "input_text"
+          description: "The type of the input item. Always `input_text`."
+          default: "input_text"
+          x-stainless-const: true
+        text:
+          type: "string"
+          description: "The text input to the model."
+      type: "object"
+      required:
+        - "type"
+        - "text"
+      title: "Input text"
+      description: "A text input to the model."
+    InputImageContent:
+      properties:
+        type:
+          type: "string"
+          enum:
+            - "input_image"
+          description: "The type of the input item. Always `input_image`."
+          default: "input_image"
+          x-stainless-const: true
+        image_url:
+          anyOf:
+            - type: "string"
+              description: "The URL of the image to be sent to the model. A fully qualified URL or base64 encoded image in a data URL."
+            - type: "null"
+        file_id:
+          anyOf:
+            - type: "string"
+              description: "The ID of the file to be sent to the model."
+            - type: "null"
+        detail:
+          $ref: "#/components/schemas/ImageDetail"
+          description: "The detail level of the image to be sent to the model. One of `high`, `low`, or `auto`. Defaults to `auto`."
+      type: "object"
+      required:
+        - "type"
+        - "detail"
+      title: "Input image"
+      description: "An image input to the model. Learn about [image inputs](https://platform.openai.com/docs/guides/vision)."
+    ImageDetail:
+      type: "string"
+      enum:
+        - "low"
+        - "high"
+        - "auto"
+    InputFileContent:
+      properties:
+        type:
+          type: "string"
+          enum:
+            - "input_file"
+          description: "The type of the input item. Always `input_file`."
+          default: "input_file"
+          x-stainless-const: true
+        file_id:
+          anyOf:
+            - type: "string"
+              description: "The ID of the file to be sent to the model."
+            - type: "null"
+        filename:
+          type: "string"
+          description: "The name of the file to be sent to the model."
+        file_url:
+          type: "string"
+          description: "The URL of the file to be sent to the model."
+        file_data:
+          type: "string"
+          description: |
+            The content of the file to be sent to the model.
+      type: "object"
+      required:
+        - "type"
+      title: "Input file"
+      description: "A file input to the model."
+    RealtimeTranscriptionSessionCreateRequestGA:
+      type: "object"
+      title: "Realtime transcription session configuration"
+      description: "Realtime transcription session object configuration."
+      properties:
+        type:
+          type: "string"
+          description: |
+            The type of session to create. Always `transcription` for transcription sessions.
+          enum:
+            - "transcription"
+          x-stainless-const: true
+        audio:
+          type: "object"
+          description: |
+            Configuration for input and output audio.
+          properties:
+            input:
+              type: "object"
+              properties:
+                format:
+                  $ref: "#/components/schemas/RealtimeAudioFormats"
+                transcription:
+                  description: |
+                    Configuration for input audio transcription, defaults to off and can be set to `null` to turn off once on. Input audio transcription is not native to the model, since the model consumes audio directly. Transcription runs asynchronously through [the /audio/transcriptions endpoint](https://platform.openai.com/docs/api-reference/audio/createTranscription) and should be treated as guidance of input audio content rather than precisely what the model heard. The client can optionally set the language and prompt for transcription, these offer additional guidance to the transcription service.
+                  $ref: "#/components/schemas/AudioTranscription"
+                noise_reduction:
+                  type: "object"
+                  description: |
+                    Configuration for input audio noise reduction. This can be set to `null` to turn off.
+                    Noise reduction filters audio added to the input audio buffer before it is sent to VAD and the model.
+                    Filtering the audio can improve VAD and turn detection accuracy (reducing false positives) and model performance by improving perception of the input audio.
+                  properties:
+                    type:
+                      $ref: "#/components/schemas/NoiseReductionType"
+                turn_detection:
+                  $ref: "#/components/schemas/RealtimeTurnDetection"
+        include:
+          type: "array"
+          items:
+            type: "string"
+            enum:
+              - "item.input_audio_transcription.logprobs"
+          description: |
+            Additional fields to include in server outputs.
+            
+            `item.input_audio_transcription.logprobs`: Include logprobs for input audio transcription.
+      required:
+        - "type"
+    RealtimeSessionCreateResponseGA:
+      type: "object"
+      description: |
+        A new Realtime session configuration, with an ephemeral key. Default TTL
+        for keys is one minute.
+      properties:
+        client_secret:
+          type: "object"
+          description: "Ephemeral key returned by the API."
+          properties:
+            value:
+              type: "string"
+              description: |
+                Ephemeral key usable in client environments to authenticate connections to the Realtime API. Use this in client-side environments rather than a standard API token, which should only be used server-side.
+            expires_at:
+              type: "integer"
+              description: |
+                Timestamp for when the token expires. Currently, all tokens expire
+                after one minute.
+          required:
+            - "value"
+            - "expires_at"
+        type:
+          type: "string"
+          description: |
+            The type of session to create. Always `realtime` for the Realtime API.
+          enum:
+            - "realtime"
+          x-stainless-const: true
+        output_modalities:
+          type: "array"
+          description: |
+            The set of modalities the model can respond with. It defaults to `["audio"]`, indicating
+            that the model will respond with audio plus a transcript. `["text"]` can be used to make
+            the model respond with text only. It is not possible to request both `text` and `audio` at the same time.
+          default:
+            - "audio"
+          items:
+            type: "string"
+            enum:
+              - "text"
+              - "audio"
+        model:
+          anyOf:
+            - type: "string"
+            - type: "string"
+              enum:
+                - "gpt-realtime"
+                - "gpt-realtime-2025-08-28"
+                - "gpt-4o-realtime-preview"
+                - "gpt-4o-realtime-preview-2024-10-01"
+                - "gpt-4o-realtime-preview-2024-12-17"
+                - "gpt-4o-realtime-preview-2025-06-03"
+                - "gpt-4o-mini-realtime-preview"
+                - "gpt-4o-mini-realtime-preview-2024-12-17"
+          description: |
+            The Realtime model used for this session.
+        instructions:
+          type: "string"
+          description: |
+            The default system instructions (i.e. system message) prepended to model calls. This field allows the client to guide the model on desired responses. The model can be instructed on response content and format, (e.g. "be extremely succinct", "act friendly", "here are examples of good responses") and on audio behavior (e.g. "talk quickly", "inject emotion into your voice", "laugh frequently"). The instructions are not guaranteed to be followed by the model, but they provide guidance to the model on the desired behavior.
+            
+            Note that the server sets default instructions which will be used if this field is not set and are visible in the `session.created` event at the start of the session.
+        audio:
+          type: "object"
+          description: |
+            Configuration for input and output audio.
+          properties:
+            input:
+              type: "object"
+              properties:
+                format:
+                  $ref: "#/components/schemas/RealtimeAudioFormats"
+                  description: "The format of the input audio."
+                transcription:
+                  description: |
+                    Configuration for input audio transcription, defaults to off and can be set to `null` to turn off once on. Input audio transcription is not native to the model, since the model consumes audio directly. Transcription runs asynchronously through [the /audio/transcriptions endpoint](https://platform.openai.com/docs/api-reference/audio/createTranscription) and should be treated as guidance of input audio content rather than precisely what the model heard. The client can optionally set the language and prompt for transcription, these offer additional guidance to the transcription service.
+                  $ref: "#/components/schemas/AudioTranscription"
+                noise_reduction:
+                  type: "object"
+                  description: |
+                    Configuration for input audio noise reduction. This can be set to `null` to turn off.
+                    Noise reduction filters audio added to the input audio buffer before it is sent to VAD and the model.
+                    Filtering the audio can improve VAD and turn detection accuracy (reducing false positives) and model performance by improving perception of the input audio.
+                  properties:
+                    type:
+                      $ref: "#/components/schemas/NoiseReductionType"
+                turn_detection:
+                  $ref: "#/components/schemas/RealtimeTurnDetection"
+            output:
+              type: "object"
+              properties:
+                format:
+                  $ref: "#/components/schemas/RealtimeAudioFormats"
+                  description: "The format of the output audio."
+                voice:
+                  $ref: "#/components/schemas/VoiceIdsShared"
+                  default: "alloy"
+                  description: |
+                    The voice the model uses to respond. Voice cannot be changed during the
+                    session once the model has responded with audio at least once. Current
+                    voice options are `alloy`, `ash`, `ballad`, `coral`, `echo`, `sage`,
+                    `shimmer`, `verse`, `marin`, and `cedar`. We recommend `marin` and `cedar` for
+                    best quality.
+                speed:
+                  type: "number"
+                  default: 1
+                  maximum: 1.5
+                  minimum: 0.25
+                  description: |
+                    The speed of the model's spoken response as a multiple of the original speed.
+                    1.0 is the default speed. 0.25 is the minimum speed. 1.5 is the maximum speed. This value can only be changed in between model turns, not while a response is in progress.
+                    
+                    This parameter is a post-processing adjustment to the audio after it is generated, it's
+                    also possible to prompt the model to speak faster or slower.
+        include:
+          type: "array"
+          items:
+            type: "string"
+            enum:
+              - "item.input_audio_transcription.logprobs"
+          description: |
+            Additional fields to include in server outputs.
+            
+            `item.input_audio_transcription.logprobs`: Include logprobs for input audio transcription.
+        tracing:
+          anyOf:
+            - title: "Tracing Configuration"
+              description: |
+                Realtime API can write session traces to the [Traces Dashboard](/logs?api=traces). Set to null to disable tracing. Once
+                tracing is enabled for a session, the configuration cannot be modified.
+                
+                `auto` will create a trace for the session with default values for the
+                workflow name, group id, and metadata.
+              anyOf:
+                - type: "string"
+                  default: "auto"
+                  description: |
+                    Default tracing mode for the session.
+                  enum:
+                    - "auto"
+                  x-stainless-const: true
+                - type: "object"
+                  title: "Tracing Configuration"
+                  description: |
+                    Granular configuration for tracing.
+                  properties:
+                    workflow_name:
+                      type: "string"
+                      description: |
+                        The name of the workflow to attach to this trace. This is used to
+                        name the trace in the Traces Dashboard.
+                    group_id:
+                      type: "string"
+                      description: |
+                        The group id to attach to this trace to enable filtering and
+                        grouping in the Traces Dashboard.
+                    metadata:
+                      type: "object"
+                      description: |
+                        The arbitrary metadata to attach to this trace to enable
+                        filtering in the Traces Dashboard.
+            - type: "null"
+        tools:
+          type: "array"
+          description: "Tools available to the model."
+          items:
+            anyOf:
+              - $ref: "#/components/schemas/RealtimeFunctionTool"
+              - $ref: "#/components/schemas/MCPTool"
+        tool_choice:
+          description: |
+            How the model chooses tools. Provide one of the string modes or force a specific
+            function/MCP tool.
+          default: "auto"
+          anyOf:
+            - $ref: "#/components/schemas/ToolChoiceOptions"
+            - $ref: "#/components/schemas/ToolChoiceFunction"
+            - $ref: "#/components/schemas/ToolChoiceMCP"
+        max_output_tokens:
+          description: |
+            Maximum number of output tokens for a single assistant response,
+            inclusive of tool calls. Provide an integer between 1 and 4096 to
+            limit output tokens, or `inf` for the maximum available tokens for a
+            given model. Defaults to `inf`.
+          anyOf:
+            - type: "integer"
+            - type: "string"
+              enum:
+                - "inf"
+              x-stainless-const: true
+        truncation:
+          $ref: "#/components/schemas/RealtimeTruncation"
+        prompt:
+          $ref: "#/components/schemas/Prompt"
+      required:
+        - "client_secret"
+        - "type"
+      x-oaiMeta:
+        name: "The session object"
+        group: "realtime"
+    RealtimeTranscriptionSessionCreateResponseGA:
+      type: "object"
+      title: "Realtime transcription session configuration object"
+      description: |
+        A Realtime transcription session configuration object.
+      properties:
+        type:
+          type: "string"
+          description: |
+            The type of session. Always `transcription` for transcription sessions.
+          enum:
+            - "transcription"
+          x-stainless-const: true
+        id:
+          type: "string"
+          description: |
+            Unique identifier for the session that looks like `sess_1234567890abcdef`.
+        object:
+          type: "string"
+          description: "The object type. Always `realtime.transcription_session`."
+        expires_at:
+          type: "integer"
+          description: "Expiration timestamp for the session, in seconds since epoch."
+        include:
+          type: "array"
+          items:
+            type: "string"
+            enum:
+              - "item.input_audio_transcription.logprobs"
+          description: |
+            Additional fields to include in server outputs.
+            - `item.input_audio_transcription.logprobs`: Include logprobs for input audio transcription.
+        audio:
+          type: "object"
+          description: |
+            Configuration for input audio for the session.
+          properties:
+            input:
+              type: "object"
+              properties:
+                format:
+                  $ref: "#/components/schemas/RealtimeAudioFormats"
+                transcription:
+                  description: |
+                    Configuration of the transcription model.
+                  $ref: "#/components/schemas/AudioTranscription"
+                noise_reduction:
+                  type: "object"
+                  description: |
+                    Configuration for input audio noise reduction.
+                  properties:
+                    type:
+                      $ref: "#/components/schemas/NoiseReductionType"
+                turn_detection:
+                  type: "object"
+                  description: |
+                    Configuration for turn detection. Can be set to `null` to turn off. Server
+                    VAD means that the model will detect the start and end of speech based on
+                    audio volume and respond at the end of user speech.
+                  properties:
+                    type:
+                      type: "string"
+                      description: |
+                        Type of turn detection, only `server_vad` is currently supported.
+                    threshold:
+                      type: "number"
+                      description: |
+                        Activation threshold for VAD (0.0 to 1.0), this defaults to 0.5. A
+                        higher threshold will require louder audio to activate the model, and
+                        thus might perform better in noisy environments.
+                    prefix_padding_ms:
+                      type: "integer"
+                      description: |
+                        Amount of audio to include before the VAD detected speech (in
+                        milliseconds). Defaults to 300ms.
+                    silence_duration_ms:
+                      type: "integer"
+                      description: |
+                        Duration of silence to detect speech stop (in milliseconds). Defaults
+                        to 500ms. With shorter values the model will respond more quickly,
+                        but may jump in on short pauses from the user.
+      required:
+        - "type"
+        - "id"
+        - "object"
+      x-oaiMeta:
+        name: "The transcription session object"
+        group: "realtime"
+        example: |
+          {
+            "id": "sess_BBwZc7cFV3XizEyKGDCGL",
+            "type": "transcription",
+            "object": "realtime.transcription_session",
+            "expires_at": 1742188264,
+            "include": ["item.input_audio_transcription.logprobs"],
+            "audio": {
+              "input": {
+                "format": "pcm16",
+                "transcription": {
+                  "model": "gpt-4o-transcribe",
+                  "language": null,
+                  "prompt": ""
+                },
+                "noise_reduction": null,
+                "turn_detection": {
+                  "type": "server_vad",
+                  "threshold": 0.5,
+                  "prefix_padding_ms": 300,
+                  "silence_duration_ms": 200
+                }
+              }
+            }
+          }
+    RealtimeConversationItem:
+      description: "A single item within a Realtime conversation."
+      anyOf:
+        - $ref: "#/components/schemas/RealtimeConversationItemMessageSystem"
+        - $ref: "#/components/schemas/RealtimeConversationItemMessageUser"
+        - $ref: "#/components/schemas/RealtimeConversationItemMessageAssistant"
+        - $ref: "#/components/schemas/RealtimeConversationItemFunctionCall"
+        - $ref: "#/components/schemas/RealtimeConversationItemFunctionCallOutput"
+        - $ref: "#/components/schemas/RealtimeMCPApprovalResponse"
+        - $ref: "#/components/schemas/RealtimeMCPListTools"
+        - $ref: "#/components/schemas/RealtimeMCPToolCall"
+        - $ref: "#/components/schemas/RealtimeMCPApprovalRequest"
+      discriminator:
+        propertyName: "type"
+    RealtimeConversationItemMessageSystem:
+      type: "object"
+      title: "Realtime system message item"
+      description: "A system message in a Realtime conversation can be used to provide additional context or instructions to the model. This is similar but distinct from the instruction prompt provided at the start of a conversation, as system messages can be added at any point in the conversation. For major changes to the conversation's behavior, use instructions, but for smaller updates (e.g. \"the user is now asking about a different topic\"), use system messages."
+      properties:
+        id:
+          type: "string"
+          description: "The unique ID of the item. This may be provided by the client or generated by the server."
+        object:
+          type: "string"
+          enum:
+            - "realtime.item"
+          description: "Identifier for the API object being returned - always `realtime.item`. Optional when creating a new item."
+          x-stainless-const: true
+        type:
+          type: "string"
+          enum:
+            - "message"
+          description: "The type of the item. Always `message`."
+          x-stainless-const: true
+        status:
+          type: "string"
+          enum:
+            - "completed"
+            - "incomplete"
+            - "in_progress"
+          description: "The status of the item. Has no effect on the conversation."
+        role:
+          type: "string"
+          enum:
+            - "system"
+          description: "The role of the message sender. Always `system`."
+          x-stainless-const: true
+        content:
+          type: "array"
+          description: "The content of the message."
+          items:
+            type: "object"
+            properties:
+              type:
+                type: "string"
+                enum:
+                  - "input_text"
+                description: "The content type. Always `input_text` for system messages."
+                x-stainless-const: true
+              text:
+                type: "string"
+                description: "The text content."
+      required:
+        - "type"
+        - "role"
+        - "content"
+    RealtimeConversationItemMessageUser:
+      type: "object"
+      title: "Realtime user message item"
+      description: "A user message item in a Realtime conversation."
+      properties:
+        id:
+          type: "string"
+          description: "The unique ID of the item. This may be provided by the client or generated by the server."
+        object:
+          type: "string"
+          enum:
+            - "realtime.item"
+          description: "Identifier for the API object being returned - always `realtime.item`. Optional when creating a new item."
+          x-stainless-const: true
+        type:
+          type: "string"
+          enum:
+            - "message"
+          description: "The type of the item. Always `message`."
+          x-stainless-const: true
+        status:
+          type: "string"
+          enum:
+            - "completed"
+            - "incomplete"
+            - "in_progress"
+          description: "The status of the item. Has no effect on the conversation."
+        role:
+          type: "string"
+          enum:
+            - "user"
+          description: "The role of the message sender. Always `user`."
+          x-stainless-const: true
+        content:
+          type: "array"
+          description: "The content of the message."
+          items:
+            type: "object"
+            properties:
+              type:
+                type: "string"
+                enum:
+                  - "input_text"
+                  - "input_audio"
+                  - "input_image"
+                description: "The content type (`input_text`, `input_audio`, or `input_image`)."
+              text:
+                type: "string"
+                description: "The text content (for `input_text`)."
+              audio:
+                type: "string"
+                description: "Base64-encoded audio bytes (for `input_audio`), these will be parsed as the format specified in the session input audio type configuration. This defaults to PCM 16-bit 24kHz mono if not specified."
+              image_url:
+                type: "string"
+                description: "Base64-encoded image bytes (for `input_image`) as a data URI. For example `data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA...`. Supported formats are PNG and JPEG."
+              detail:
+                type: "string"
+                description: "The detail level of the image (for `input_image`). `auto` will default to `high`."
+                default: "auto"
+                enum:
+                  - "auto"
+                  - "low"
+                  - "high"
+              transcript:
+                type: "string"
+                description: "Transcript of the audio (for `input_audio`). This is not sent to the model, but will be attached to the message item for reference."
+      required:
+        - "type"
+        - "role"
+        - "content"
+    RealtimeConversationItemMessageAssistant:
+      type: "object"
+      title: "Realtime assistant message item"
+      description: "An assistant message item in a Realtime conversation."
+      properties:
+        id:
+          type: "string"
+          description: "The unique ID of the item. This may be provided by the client or generated by the server."
+        object:
+          type: "string"
+          enum:
+            - "realtime.item"
+          description: "Identifier for the API object being returned - always `realtime.item`. Optional when creating a new item."
+          x-stainless-const: true
+        type:
+          type: "string"
+          enum:
+            - "message"
+          description: "The type of the item. Always `message`."
+          x-stainless-const: true
+        status:
+          type: "string"
+          enum:
+            - "completed"
+            - "incomplete"
+            - "in_progress"
+          description: "The status of the item. Has no effect on the conversation."
+        role:
+          type: "string"
+          enum:
+            - "assistant"
+          description: "The role of the message sender. Always `assistant`."
+          x-stainless-const: true
+        content:
+          type: "array"
+          description: "The content of the message."
+          items:
+            type: "object"
+            properties:
+              type:
+                type: "string"
+                enum:
+                  - "output_text"
+                  - "output_audio"
+                description: "The content type, `output_text` or `output_audio` depending on the session `output_modalities` configuration."
+              text:
+                type: "string"
+                description: "The text content."
+              audio:
+                type: "string"
+                description: "Base64-encoded audio bytes, these will be parsed as the format specified in the session output audio type configuration. This defaults to PCM 16-bit 24kHz mono if not specified."
+              transcript:
+                type: "string"
+                description: "The transcript of the audio content, this will always be present if the output type is `audio`."
+      required:
+        - "type"
+        - "role"
+        - "content"
+    RealtimeConversationItemFunctionCall:
+      type: "object"
+      title: "Realtime function call item"
+      description: "A function call item in a Realtime conversation."
+      properties:
+        id:
+          type: "string"
+          description: "The unique ID of the item. This may be provided by the client or generated by the server."
+        object:
+          type: "string"
+          enum:
+            - "realtime.item"
+          description: "Identifier for the API object being returned - always `realtime.item`. Optional when creating a new item."
+          x-stainless-const: true
+        type:
+          type: "string"
+          enum:
+            - "function_call"
+          description: "The type of the item. Always `function_call`."
+          x-stainless-const: true
+        status:
+          type: "string"
+          enum:
+            - "completed"
+            - "incomplete"
+            - "in_progress"
+          description: "The status of the item. Has no effect on the conversation."
+        call_id:
+          type: "string"
+          description: "The ID of the function call."
+        name:
+          type: "string"
+          description: "The name of the function being called."
+        arguments:
+          type: "string"
+          description: "The arguments of the function call. This is a JSON-encoded string representing the arguments passed to the function, for example `{\"arg1\": \"value1\", \"arg2\": 42}`."
+      required:
+        - "type"
+        - "name"
+        - "arguments"
+    RealtimeConversationItemFunctionCallOutput:
+      type: "object"
+      title: "Realtime function call output item"
+      description: "A function call output item in a Realtime conversation."
+      properties:
+        id:
+          type: "string"
+          description: "The unique ID of the item. This may be provided by the client or generated by the server."
+        object:
+          type: "string"
+          enum:
+            - "realtime.item"
+          description: "Identifier for the API object being returned - always `realtime.item`. Optional when creating a new item."
+          x-stainless-const: true
+        type:
+          type: "string"
+          enum:
+            - "function_call_output"
+          description: "The type of the item. Always `function_call_output`."
+          x-stainless-const: true
+        status:
+          type: "string"
+          enum:
+            - "completed"
+            - "incomplete"
+            - "in_progress"
+          description: "The status of the item. Has no effect on the conversation."
+        call_id:
+          type: "string"
+          description: "The ID of the function call this output is for."
+        output:
+          type: "string"
+          description: "The output of the function call, this is free text and can contain any information or simply be empty."
+      required:
+        - "type"
+        - "call_id"
+        - "output"
+    RealtimeMCPApprovalResponse:
+      type: "object"
+      title: "Realtime MCP approval response"
+      description: |
+        A Realtime item responding to an MCP approval request.
+      properties:
+        type:
+          type: "string"
+          enum:
+            - "mcp_approval_response"
+          description: "The type of the item. Always `mcp_approval_response`."
+          x-stainless-const: true
+        id:
+          type: "string"
+          description: "The unique ID of the approval response."
+        approval_request_id:
+          type: "string"
+          description: "The ID of the approval request being answered."
+        approve:
+          type: "boolean"
+          description: "Whether the request was approved."
+        reason:
+          anyOf:
+            - type: "string"
+              description: "Optional reason for the decision."
+            - type: "null"
+      required:
+        - "type"
+        - "id"
+        - "approval_request_id"
+        - "approve"
+    RealtimeMCPListTools:
+      type: "object"
+      title: "Realtime MCP list tools"
+      description: |
+        A Realtime item listing tools available on an MCP server.
+      properties:
+        type:
+          type: "string"
+          enum:
+            - "mcp_list_tools"
+          description: "The type of the item. Always `mcp_list_tools`."
+          x-stainless-const: true
+        id:
+          type: "string"
+          description: "The unique ID of the list."
+        server_label:
+          type: "string"
+          description: "The label of the MCP server."
+        tools:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/MCPListToolsTool"
+          description: "The tools available on the server."
+      required:
+        - "type"
+        - "server_label"
+        - "tools"
+    MCPListToolsTool:
+      type: "object"
+      title: "MCP list tools tool"
+      description: |
+        A tool available on an MCP server.
+      properties:
+        name:
+          type: "string"
+          description: |
+            The name of the tool.
+        description:
+          anyOf:
+            - type: "string"
+              description: |
+                The description of the tool.
+            - type: "null"
+        input_schema:
+          type: "object"
+          description: |
+            The JSON schema describing the tool's input.
+        annotations:
+          anyOf:
+            - type: "object"
+              description: |
+                Additional annotations about the tool.
+            - type: "null"
+      required:
+        - "name"
+        - "input_schema"
+    RealtimeMCPToolCall:
+      type: "object"
+      title: "Realtime MCP tool call"
+      description: |
+        A Realtime item representing an invocation of a tool on an MCP server.
+      properties:
+        type:
+          type: "string"
+          enum:
+            - "mcp_tool_call"
+          description: "The type of the item. Always `mcp_tool_call`."
+          x-stainless-const: true
+        id:
+          type: "string"
+          description: "The unique ID of the tool call."
+        server_label:
+          type: "string"
+          description: "The label of the MCP server running the tool."
+        name:
+          type: "string"
+          description: "The name of the tool that was run."
+        arguments:
+          type: "string"
+          description: "A JSON string of the arguments passed to the tool."
+        approval_request_id:
+          anyOf:
+            - type: "string"
+              description: "The ID of an associated approval request, if any."
+            - type: "null"
+        output:
+          anyOf:
+            - type: "string"
+              description: "The output from the tool call."
+            - type: "null"
+        error:
+          anyOf:
+            - description: "The error from the tool call, if any."
+              anyOf:
+                - $ref: "#/components/schemas/RealtimeMCPProtocolError"
+                - $ref: "#/components/schemas/RealtimeMCPToolExecutionError"
+                - $ref: "#/components/schemas/RealtimeMCPHTTPError"
+              discriminator:
+                propertyName: "type"
+            - type: "null"
+      required:
+        - "type"
+        - "id"
+        - "server_label"
+        - "name"
+        - "arguments"
+    RealtimeMCPProtocolError:
+      type: "object"
+      title: "Realtime MCP protocol error"
+      properties:
+        type:
+          type: "string"
+          enum:
+            - "protocol_error"
+          x-stainless-const: true
+        code:
+          type: "integer"
+        message:
+          type: "string"
+      required:
+        - "type"
+        - "code"
+        - "message"
+    RealtimeMCPToolExecutionError:
+      type: "object"
+      title: "Realtime MCP tool execution error"
+      properties:
+        type:
+          type: "string"
+          enum:
+            - "tool_execution_error"
+          x-stainless-const: true
+        message:
+          type: "string"
+      required:
+        - "type"
+        - "message"
+    RealtimeMCPHTTPError:
+      type: "object"
+      title: "Realtime MCP HTTP error"
+      properties:
+        type:
+          type: "string"
+          enum:
+            - "http_error"
+          x-stainless-const: true
+        code:
+          type: "integer"
+        message:
+          type: "string"
+      required:
+        - "type"
+        - "code"
+        - "message"
+    RealtimeMCPApprovalRequest:
+      type: "object"
+      title: "Realtime MCP approval request"
+      description: |
+        A Realtime item requesting human approval of a tool invocation.
+      properties:
+        type:
+          type: "string"
+          enum:
+            - "mcp_approval_request"
+          description: "The type of the item. Always `mcp_approval_request`."
+          x-stainless-const: true
+        id:
+          type: "string"
+          description: "The unique ID of the approval request."
+        server_label:
+          type: "string"
+          description: "The label of the MCP server making the request."
+        name:
+          type: "string"
+          description: "The name of the tool to run."
+        arguments:
+          type: "string"
+          description: "A JSON string of arguments for the tool."
+      required:
+        - "type"
+        - "id"
+        - "server_label"
+        - "name"
+        - "arguments"
+    RealtimeResponseCreateParams:
+      type: "object"
+      description: "Create a new Realtime response with these parameters"
+      properties:
+        output_modalities:
+          type: "array"
+          description: |
+            The set of modalities the model used to respond, currently the only possible values are
+            `[\"audio\"]`, `[\"text\"]`. Audio output always include a text transcript. Setting the
+            output to mode `text` will disable audio output from the model.
+          items:
+            type: "string"
+            enum:
+              - "text"
+              - "audio"
+        instructions:
+          type: "string"
+          description: |
+            The default system instructions (i.e. system message) prepended to model calls. This field allows the client to guide the model on desired responses. The model can be instructed on response content and format, (e.g. "be extremely succinct", "act friendly", "here are examples of good responses") and on audio behavior (e.g. "talk quickly", "inject emotion into your voice", "laugh frequently"). The instructions are not guaranteed to be followed by the model, but they provide guidance to the model on the desired behavior.
+            Note that the server sets default instructions which will be used if this field is not set and are visible in the `session.created` event at the start of the session.
+        audio:
+          type: "object"
+          description: "Configuration for audio input and output."
+          properties:
+            output:
+              type: "object"
+              properties:
+                format:
+                  $ref: "#/components/schemas/RealtimeAudioFormats"
+                  description: "The format of the output audio."
+                voice:
+                  $ref: "#/components/schemas/VoiceIdsShared"
+                  default: "alloy"
+                  description: |
+                    The voice the model uses to respond. Voice cannot be changed during the
+                    session once the model has responded with audio at least once. Current
+                    voice options are `alloy`, `ash`, `ballad`, `coral`, `echo`, `sage`,
+                    `shimmer`, `verse`, `marin`, and `cedar`. We recommend `marin` and `cedar` for
+                    best quality.
+        tools:
+          type: "array"
+          description: "Tools available to the model."
+          items:
+            anyOf:
+              - $ref: "#/components/schemas/RealtimeFunctionTool"
+              - $ref: "#/components/schemas/MCPTool"
+        tool_choice:
+          description: |
+            How the model chooses tools. Provide one of the string modes or force a specific
+            function/MCP tool.
+          default: "auto"
+          anyOf:
+            - $ref: "#/components/schemas/ToolChoiceOptions"
+            - $ref: "#/components/schemas/ToolChoiceFunction"
+            - $ref: "#/components/schemas/ToolChoiceMCP"
+        max_output_tokens:
+          description: |
+            Maximum number of output tokens for a single assistant response,
+            inclusive of tool calls. Provide an integer between 1 and 4096 to
+            limit output tokens, or `inf` for the maximum available tokens for a
+            given model. Defaults to `inf`.
+          anyOf:
+            - type: "integer"
+            - type: "string"
+              enum:
+                - "inf"
+              x-stainless-const: true
+        conversation:
+          description: |
+            Controls which conversation the response is added to. Currently supports
+            `auto` and `none`, with `auto` as the default value. The `auto` value
+            means that the contents of the response will be added to the default
+            conversation. Set this to `none` to create an out-of-band response which
+            will not add items to default conversation.
+          anyOf:
+            - type: "string"
+            - type: "string"
+              default: "auto"
+              enum:
+                - "auto"
+                - "none"
+        metadata:
+          $ref: "#/components/schemas/Metadata"
+        prompt:
+          $ref: "#/components/schemas/Prompt"
+        input:
+          type: "array"
+          description: |
+            Input items to include in the prompt for the model. Using this field
+            creates a new context for this Response instead of using the default
+            conversation. An empty array `[]` will clear the context for this Response.
+            Note that this can include references to items that previously appeared in the session
+            using their id.
+          items:
+            $ref: "#/components/schemas/RealtimeConversationItem"
+    Metadata:
+      anyOf:
+        - type: "object"
+          description: |
+            Set of 16 key-value pairs that can be attached to an object. This can be
+            useful for storing additional information about the object in a structured
+            format, and querying for objects via API or the dashboard.
+            
+            Keys are strings with a maximum length of 64 characters. Values are strings
+            with a maximum length of 512 characters.
+          additionalProperties:
+            type: "string"
+          x-oaiTypeLabel: "map"
+        - type: "null"
+    LogProbProperties:
+      type: "object"
+      description: |
+        A log probability object.
+      properties:
+        token:
+          type: "string"
+          description: |
+            The token that was used to generate the log probability.
+        logprob:
+          type: "number"
+          description: |
+            The log probability of the token.
+        bytes:
+          type: "array"
+          items:
+            type: "integer"
+          description: |
+            The bytes that were used to generate the log probability.
+      required:
+        - "token"
+        - "logprob"
+        - "bytes"
+    TranscriptTextUsageTokens:
+      type: "object"
+      title: "Token Usage"
+      description: "Usage statistics for models billed by token usage."
+      properties:
+        type:
+          type: "string"
+          enum:
+            - "tokens"
+          description: "The type of the usage object. Always `tokens` for this variant."
+          x-stainless-const: true
+        input_tokens:
+          type: "integer"
+          description: "Number of input tokens billed for this request."
+        input_token_details:
+          type: "object"
+          description: "Details about the input tokens billed for this request."
+          properties:
+            text_tokens:
+              type: "integer"
+              description: "Number of text tokens billed for this request."
+            audio_tokens:
+              type: "integer"
+              description: "Number of audio tokens billed for this request."
+        output_tokens:
+          type: "integer"
+          description: "Number of output tokens generated."
+        total_tokens:
+          type: "integer"
+          description: "Total number of tokens used (input + output)."
+      required:
+        - "type"
+        - "input_tokens"
+        - "output_tokens"
+        - "total_tokens"
+    TranscriptTextUsageDuration:
+      type: "object"
+      title: "Duration Usage"
+      description: "Usage statistics for models billed by audio input duration."
+      properties:
+        type:
+          type: "string"
+          enum:
+            - "duration"
+          description: "The type of the usage object. Always `duration` for this variant."
+          x-stainless-const: true
+        seconds:
+          type: "number"
+          description: "Duration of the input audio in seconds."
+      required:
+        - "type"
+        - "seconds"
+    RealtimeResponse:
+      type: "object"
+      description: "The response resource."
+      properties:
+        id:
+          type: "string"
+          description: "The unique ID of the response, will look like `resp_1234`."
+        object:
+          description: "The object type, must be `realtime.response`."
+          x-stainless-const: true
+          const: "realtime.response"
+        status:
+          type: "string"
+          enum:
+            - "completed"
+            - "cancelled"
+            - "failed"
+            - "incomplete"
+            - "in_progress"
+          description: |
+            The final status of the response (`completed`, `cancelled`, `failed`, or 
+            `incomplete`, `in_progress`).
+        status_details:
+          type: "object"
+          description: "Additional details about the status."
+          properties:
+            type:
+              type: "string"
+              enum:
+                - "completed"
+                - "cancelled"
+                - "incomplete"
+                - "failed"
+              description: |
+                The type of error that caused the response to fail, corresponding 
+                with the `status` field (`completed`, `cancelled`, `incomplete`, 
+                `failed`).
+            reason:
+              type: "string"
+              enum:
+                - "turn_detected"
+                - "client_cancelled"
+                - "max_output_tokens"
+                - "content_filter"
+              description: |
+                The reason the Response did not complete. For a `cancelled` Response,  one of `turn_detected` (the server VAD detected a new start of speech)  or `client_cancelled` (the client sent a cancel event). For an  `incomplete` Response, one of `max_output_tokens` or `content_filter`  (the server-side safety filter activated and cut off the response).
+            error:
+              type: "object"
+              description: |
+                A description of the error that caused the response to fail, 
+                populated when the `status` is `failed`.
+              properties:
+                type:
+                  type: "string"
+                  description: "The type of error."
+                code:
+                  type: "string"
+                  description: "Error code, if any."
+        output:
+          type: "array"
+          description: "The list of output items generated by the response."
+          items:
+            $ref: "#/components/schemas/RealtimeConversationItem"
+        metadata:
+          $ref: "#/components/schemas/Metadata"
+        audio:
+          type: "object"
+          description: "Configuration for audio output."
+          properties:
+            output:
+              type: "object"
+              properties:
+                format:
+                  $ref: "#/components/schemas/RealtimeAudioFormats"
+                  description: "The format of the output audio."
+                voice:
+                  $ref: "#/components/schemas/VoiceIdsShared"
+                  default: "alloy"
+                  description: |
+                    The voice the model uses to respond. Voice cannot be changed during the
+                    session once the model has responded with audio at least once. Current
+                    voice options are `alloy`, `ash`, `ballad`, `coral`, `echo`, `sage`,
+                    `shimmer`, `verse`, `marin`, and `cedar`. We recommend `marin` and `cedar` for
+                    best quality.
+        usage:
+          type: "object"
+          description: |
+            Usage statistics for the Response, this will correspond to billing. A 
+            Realtime API session will maintain a conversation context and append new 
+            Items to the Conversation, thus output from previous turns (text and 
+            audio tokens) will become the input for later turns.
+          properties:
+            total_tokens:
+              type: "integer"
+              description: |
+                The total number of tokens in the Response including input and output 
+                text and audio tokens.
+            input_tokens:
+              type: "integer"
+              description: |
+                The number of input tokens used in the Response, including text and 
+                audio tokens.
+            output_tokens:
+              type: "integer"
+              description: |
+                The number of output tokens sent in the Response, including text and 
+                audio tokens.
+            input_token_details:
+              type: "object"
+              description: "Details about the input tokens used in the Response. Cached tokens are tokens from previous turns in the conversation that are included as context for the current response. Cached tokens here are counted as a subset of input tokens, meaning input tokens will include cached and uncached tokens."
+              properties:
+                cached_tokens:
+                  type: "integer"
+                  description: "The number of cached tokens used as input for the Response."
+                text_tokens:
+                  type: "integer"
+                  description: "The number of text tokens used as input for the Response."
+                image_tokens:
+                  type: "integer"
+                  description: "The number of image tokens used as input for the Response."
+                audio_tokens:
+                  type: "integer"
+                  description: "The number of audio tokens used as input for the Response."
+                cached_tokens_details:
+                  type: "object"
+                  description: "Details about the cached tokens used as input for the Response."
+                  properties:
+                    text_tokens:
+                      type: "integer"
+                      description: "The number of cached text tokens used as input for the Response."
+                    image_tokens:
+                      type: "integer"
+                      description: "The number of cached image tokens used as input for the Response."
+                    audio_tokens:
+                      type: "integer"
+                      description: "The number of cached audio tokens used as input for the Response."
+            output_token_details:
+              type: "object"
+              description: "Details about the output tokens used in the Response."
+              properties:
+                text_tokens:
+                  type: "integer"
+                  description: "The number of text tokens used in the Response."
+                audio_tokens:
+                  type: "integer"
+                  description: "The number of audio tokens used in the Response."
+        conversation_id:
+          description: |
+            Which conversation the response is added to, determined by the `conversation`
+            field in the `response.create` event. If `auto`, the response will be added to
+            the default conversation and the value of `conversation_id` will be an id like
+            `conv_1234`. If `none`, the response will not be added to any conversation and
+            the value of `conversation_id` will be `null`. If responses are being triggered
+            automatically by VAD the response will be added to the default conversation
+          type: "string"
+        output_modalities:
+          type: "array"
+          description: |
+            The set of modalities the model used to respond, currently the only possible values are
+            `[\"audio\"]`, `[\"text\"]`. Audio output always include a text transcript. Setting the
+            output to mode `text` will disable audio output from the model.
+          items:
+            type: "string"
+            enum:
+              - "text"
+              - "audio"
+        max_output_tokens:
+          description: |
+            Maximum number of output tokens for a single assistant response,
+            inclusive of tool calls, that was used in this response.
+          anyOf:
+            - type: "integer"
+            - type: "string"
+              enum:
+                - "inf"
+              x-stainless-const: true
